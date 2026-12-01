@@ -41,7 +41,7 @@
       <!-- 概览 -->
       <section class="view active" id="view-overview">
         <div class="page-head"><div><h1>测试工作台</h1><p>连接 Broker、验证发布订阅与 QoS 语义，查看测试证据</p></div><button class="btn primary" data-go="qos">开始 QoS 测试</button></div>
-        <div class="notice info"><b>使用前：</b><span>在 Broker 的 config.yaml 中启用 <span class="code-inline">websocket_port</span>（ws 默认 8083，wss 默认 8084），本工具通过 MQTT over WebSocket 连接。连接参数在「连接管理」中配置并保存在浏览器本地。</span></div>
+        <div class="notice info"><b>使用前：</b><span>在 Broker 的 config.yaml 中启用 <span class="code-inline">websocket_port</span>（ws 默认 8087，wss 默认 8084），本工具通过 MQTT over WebSocket 连接。连接参数在「连接管理」中配置并保存在浏览器本地。</span></div>
         <div class="grid g4" style="margin-bottom:16px">
           <div class="card kpi"><div class="k-label">已保存连接</div><div class="k-val" id="overviewConnections">3</div><div class="k-foot">支持发布端 / 订阅端不同节点</div></div>
           <div class="card kpi"><div class="k-label">测试运行</div><div class="k-val" id="reportTotal">0</div><div class="k-foot">保存在浏览器本地</div></div>
@@ -56,7 +56,7 @@
         <div class="split">
           <div class="card"><div class="card-head"><div><h2>最近测试运行</h2><div class="sub">点击报告查看断言与统计明细</div></div><button class="btn sm ghost" data-go="reports">查看全部</button></div><table class="table"><thead><tr><th>运行 ID</th><th>场景</th><th>结果</th><th>耗时</th><th>时间</th><th></th></tr></thead><tbody id="overviewRunsBody"></tbody></table></div>
           <div class="stack">
-            <div class="card"><div class="card-head"><h2>Broker 连接</h2><span class="badge gray">WebSocket</span></div><div class="card-body"><div class="small muted" style="line-height:1.8">当前工具使用 MQTT over WebSocket 直连 Broker。默认地址 <span class="code-inline">ws://localhost:8083/mqtt</span>，可在连接管理中修改，也支持 wss / 路径 / 认证 / MQTT 5.0 属性。</div><hr class="sep-line"><button class="btn sm" data-go="connections" style="width:100%">管理连接配置</button></div></div>
+            <div class="card"><div class="card-head"><h2>Broker 连接</h2><span class="badge gray">WebSocket</span></div><div class="card-body"><div class="small muted" style="line-height:1.8">当前工具使用 MQTT over WebSocket 直连 Broker。默认地址 <span class="code-inline">ws://localhost:8087/mqtt</span>，可在连接管理中修改，也支持 wss / 路径 / 认证 / MQTT 5.0 属性。</div><hr class="sep-line"><button class="btn sm" data-go="connections" style="width:100%">管理连接配置</button></div></div>
             <div class="card"><div class="card-head"><h2>实时消息流</h2><span class="badge gray">最近 4 条</span></div><div class="card-body" id="miniStream" style="padding:8px 12px"></div></div>
           </div>
         </div>
@@ -69,7 +69,7 @@
           <div class="card"><div class="card-head"><h2>已保存连接</h2><span class="badge gray">本地存储</span></div><div class="card-body"><div id="connList"></div><div class="form-note">拓扑提示：测试跨节点路由时，发布端与订阅端选择不同连接即可。连接配置不会上传到任何服务器。</div></div></div>
           <div class="card"><div class="card-head"><div><h2 id="connTitle">连接配置</h2><div class="sub">修改后点击「测试连接」验证</div></div><span class="badge blue">MQTT 5.0</span></div><div class="card-body">
             <div class="field-row"><div class="field"><label>连接名称</label><input class="input" id="connName"></div><div class="field"><label>环境</label><select class="select input" id="connEnv"><option value="local">本地单节点</option><option value="docker">Docker 集群</option><option value="k8s">K8s 测试集群</option></select></div></div>
-            <div class="field"><label>WebSocket 地址</label><input class="input" id="connUrl" placeholder="ws://localhost:8083/mqtt"><div class="hint">GroveMQ 需在 config.yaml 设置 broker.websocket_port；ws 默认端口 8083，wss 默认端口 8084，客户端路径为 /mqtt</div></div>
+            <div class="field"><label>WebSocket 地址</label><input class="input" id="connUrl" placeholder="ws://localhost:8087/mqtt"><div class="hint">GroveMQ 需在 config.yaml 设置 broker.websocket_port；ws 默认端口 8087，wss 默认端口 8084，客户端路径为 /mqtt</div></div>
             <div class="field-row"><div class="field"><label>Client ID</label><input class="input" id="connClientId"></div><div class="field"><label>MQTT 版本</label><select class="select input" id="connVersion"><option value="5">5.0</option><option value="4">3.1.1</option></select></div></div>
             <div class="field-row"><div class="field"><label>用户名</label><input class="input" id="connUsername" autocomplete="off"></div><div class="field"><label>密码</label><input class="input" id="connPassword" type="password" autocomplete="new-password"></div></div>
             <div class="field-row"><div class="field"><label>Keep Alive (s)</label><input class="input" id="connKeepalive" value="60"></div><div class="field"><label>Session Expiry (s)</label><input class="input" id="connSessionExpiry" value="0"></div></div>

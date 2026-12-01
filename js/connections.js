@@ -4,7 +4,7 @@
   const KEY = 'connections';
 
   const DEFAULT_PROFILES = [
-    { id: 'local', name: '本地 Broker', env: 'local', url: 'ws://localhost:8083/mqtt', clientId: 'lab-console-01', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
+    { id: 'local', name: '本地 Broker', env: 'local', url: 'ws://localhost:8087/mqtt', clientId: 'lab-console-01', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
     { id: 'node2', name: '集群 Node-2', env: 'docker', url: 'ws://10.0.1.12:8083/mqtt', clientId: 'lab-console-02', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
     { id: 'staging', name: '预发布环境', env: 'k8s', url: 'wss://localhost:8084/mqtt', clientId: 'lab-console-stg', username: '', password: '', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false }
   ];
@@ -19,7 +19,7 @@
 
   function get(id) { return profiles.find((p) => p.id === id); }
   function record(id) { return records.get(id); }
-  function defaultUrl(env) { return env === 'k8s' ? 'wss://localhost:8084/mqtt' : 'ws://localhost:8083/mqtt'; }
+  function defaultUrl(env) { return env === 'k8s' ? 'wss://localhost:8084/mqtt' : 'ws://localhost:8087/mqtt'; }
   function blankProfile() {
     return {
       name: '', env: envFilter === 'all' ? 'local' : envFilter, url: defaultUrl(envFilter),
