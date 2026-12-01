@@ -14,6 +14,7 @@ GroveMQ Lab 是一个面向研发与测试的 MQTT 测试台：在浏览器里�
 - **QoS 保障测试**：发布端与订阅端可以使用不同连接（不同 Broker 节点）。内置 QoS 0 / QoS 1 / QoS 2 / QoS 降级 / 断线重连重传 / 顺序与重复检测，统计丢失、重复、乱序、平均延迟、P99，并生成断言结果。
 - **报文追踪**：基于 MQTT.js 的 `packetsend` / `packetreceive` 事件捕获 CONNECT、CONNACK、PUBLISH、PUBACK、PUBREC、PUBREL、PUBCOMP、SUBSCRIBE、SUBACK 等报文。
 - **集群路由测试**：选择发布端与订阅端在不同节点，复用 QoS 引擎验证跨节点送达率与延迟。
+- **A2A over MQTT 冒烟测试**：用 Node 脚本跑通整条 A2A 链路——Agent Card 注册、发现、带 MQTT 5 Response Topic + Correlation Data 的 `message/send`、返回带 Artifact 的 `COMPLETED` Task、注销，并额外覆盖 HTTP JSON-RPC 网关。
 - **测试报告**：运行记录、断言明细、JSON 导出；全部数据保存在浏览器 localStorage，不上传服务器。
 
 ## 快速开始
@@ -36,7 +37,7 @@ broker:
 本项目是零构建静态站点，任意静态服务器都可以：
 
 ```bash
-cd groemq-lab
+cd grovemq-lab
 python3 -m http.server 8080
 ```
 
@@ -44,10 +45,55 @@ python3 -m http.server 8080
 
 ### 3. 第一次运行
 
-1. 进入「连接管理」，确认默认连接 `ws://localhost:8083/mqtt` 的主机、端口、账号是否正确，点击「测试连接」。
+1. 进入「连接管理」，确认默认连接 `ws://localhost:8087/mqtt` 的主机、端口、账号是否正确，点击「测试连接」。
 2. 进入「订阅与消息流」，添加订阅如 `lab/#`。
 3. 进入「消息发布」，向 `lab/test` 发布一条消息，确认消息流出现记录。
 4. 进入「QoS 保障测试」，选择场景后点击「运行测试」；结果区的统计、握手时间线与断言均来自真实报文与消息。
+
+测试台默认地址为 `ws://localhost:8087/mqtt`（ws）与 `wss://localhost:8084/mqtt`（wss）。
+
+## A2A over MQTT 冒烟测试
+
+`tools/a2a-p0-smoke.mjs` 用一次运行验证整条 A2A over MQTT 链路：
+
+1. Agent 以等于 `{org}/{unit}/{agent}` 地址的 Client ID 接入
+2. Agent 把 Agent Card 发布到 `$a2a/v1/discovery/{org}/{unit}/{agent}`（QoS 1 + RETAIN），Registry 完成索引
+3. 第三方从保留消息中发现该 Agent
+4. 调用方把 JSON-RPC `message/send` 发到 `$a2a/v1/{org}/{unit}/{agent}/requests`，携带 MQTT 5 Response Topic + Correlation Data
+5. Agent 返回带 Artifact 的 `COMPLETED` Task
+6. 同一条任务再走一遍 Dashboard 端口上的 HTTP JSON-RPC 网关
+7. Agent 通过清空保留消息注销
+
+A2A 默认关闭，且只在启动时读取配置：
+
+```yaml
+broker:
+  a2a_registry:
+    enabled: true
+  a2a_gateway:
+    enabled: true
+```
+
+然后运行：
+
+```bash
+npm install
+node tools/a2a-p0-smoke.mjs --broker=mqtt://127.0.0.1:1883 --admin=http://127.0.0.1:18083
+```
+
+| 参数 | 环境变量 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `--broker` | `GROVEMQ_A2A_BROKER` | `mqtt://127.0.0.1:1883` | MQTT 地址（`mqtt://` 或 `ws://`） |
+| `--admin` | `GROVEMQ_ADMIN_URL` | `http://127.0.0.1:18083` | Dashboard 端口：管理 API + HTTP JSON-RPC 网关 |
+| `--user` / `--pass` | `GROVEMQ_ADMIN_USER` / `GROVEMQ_ADMIN_PASS` | `admin` / `public` | Dashboard Basic Auth 凭据 |
+| `--agent` | `GROVEMQ_A2A_AGENT` | `acme/weather/agent-1` | 测试使用的三段式 Agent 地址 |
+| `--skip-gateway` | `GROVEMQ_A2A_SKIP_GATEWAY` | 关 | 跳过第 6 步 |
+| `--strict-content-type` | `GROVEMQ_A2A_STRICT_CONTENT_TYPE` | 关 | 把缺失 `application/a2a+json` Content Type 视为失败 |
+| `--timeout` | `GROVEMQ_A2A_TIMEOUT_MS` | `5000` | 单步等待上限（毫秒） |
+
+全部步骤通过时退出码为 0；脚本总会清掉自己创建的保留 Agent Card，因此可以反复运行。
+
+> **已知缺口**：Broker 转发 PUBLISH 时会丢掉 MQTT 5 的 Content Type 属性（内部 `session.Publish` 没有对应字段），所以第 5 步目前只报 warning。等 Broker 补上透传后可加 `--strict-content-type` 转为硬断言。
 
 ## QoS 测试语义
 
@@ -79,6 +125,9 @@ grovemq-lab/
 │   ├── reports.js      # 运行记录与导出
 │   ├── cluster.js      # 跨节点路由测试
 │   └── app.js          # 导航与模块初始化
+├── tools/
+│   └── a2a-p0-smoke.mjs # A2A over MQTT 链路的 Node 冒烟测试
+├── package.json        # 冒烟测试的开发依赖（mqtt）
 └── vendor/mqtt.min.js  # MQTT.js 浏览器版本（v5.10.4）
 ```
 

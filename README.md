@@ -14,6 +14,7 @@ GroveMQ Lab is an MQTT testing workbench for developers and testers. Connect a b
 - **QoS assurance tests**: the publisher and subscriber can use different connections (different broker nodes). Built-in scenarios: QoS 0, QoS 1, QoS 2, QoS downgrade, reconnect and redelivery, and ordering / duplicate detection. Reports lost, duplicate and out-of-order messages, average and P99 latency, plus assertion results.
 - **Packet tracing**: captures CONNECT, CONNACK, PUBLISH, PUBACK, PUBREC, PUBREL, PUBCOMP, SUBSCRIBE, SUBACK and other packets via MQTT.js `packetsend` / `packetreceive` events.
 - **Cluster routing test**: choose different nodes as publisher and subscriber, then reuse the QoS engine to verify cross-node delivery and latency.
+- **A2A over MQTT smoke test**: a Node script drives the full A2A path — Agent Card registration, discovery, `message/send` with MQTT 5 Response Topic + Correlation Data, a `COMPLETED` Task with Artifacts, and unregistration — over MQTT and through the HTTP JSON-RPC gateway.
 - **Test reports**: run history, assertion details and JSON export. All data stays in browser localStorage and is never uploaded.
 
 ## Quick start
@@ -36,7 +37,7 @@ After restarting the broker, connect to `ws://<host>:8083/mqtt` (use `wss://` fo
 This project is a zero-build static site; any static server works:
 
 ```bash
-cd groemq-lab
+cd grovemq-lab
 python3 -m http.server 8080
 ```
 
@@ -44,10 +45,55 @@ Open <http://localhost:8080>. You can also open `index.html` directly — MQTT.j
 
 ### 3. First run
 
-1. Go to **Connections**, check the default `ws://localhost:8083/mqtt` host, port and credentials, then click **Test connection**.
+1. Go to **Connections**, check the default `ws://localhost:8087/mqtt` host, port and credentials, then click **Test connection**.
 2. Go to **Subscription & message stream** and add a subscription such as `lab/#`.
 3. Go to **Publish** and send a message to `lab/test`; confirm it appears in the message stream.
 4. Go to **QoS lab**, select a scenario and click **Run test**. The statistics, handshake timeline and assertions in the result panel all come from real messages and packets.
+
+The workbench defaults to `ws://localhost:8087/mqtt` for `ws` and `wss://localhost:8084/mqtt` for `wss`.
+
+## A2A over MQTT smoke test
+
+`tools/a2a-p0-smoke.mjs` proves the whole A2A over MQTT path against a live node in a single run:
+
+1. an agent connects with a Client ID equal to its `{org}/{unit}/{agent}` address
+2. the agent publishes an Agent Card to `$a2a/v1/discovery/{org}/{unit}/{agent}` (QoS 1 + RETAIN) and the Registry indexes it
+3. a third party discovers the agent from the retained card
+4. a caller sends a JSON-RPC `message/send` to `$a2a/v1/{org}/{unit}/{agent}/requests` carrying MQTT 5 Response Topic + Correlation Data
+5. the agent answers with a `COMPLETED` Task that carries an Artifact
+6. the same task also runs through the HTTP JSON-RPC gateway on the dashboard port
+7. the agent unregisters by clearing the retained card
+
+A2A is off by default and the flags are read at startup only:
+
+```yaml
+broker:
+  a2a_registry:
+    enabled: true
+  a2a_gateway:
+    enabled: true
+```
+
+Then run:
+
+```bash
+npm install
+node tools/a2a-p0-smoke.mjs --broker=mqtt://127.0.0.1:1883 --admin=http://127.0.0.1:18083
+```
+
+| Flag | Env var | Default | Meaning |
+| --- | --- | --- | --- |
+| `--broker` | `GROVEMQ_A2A_BROKER` | `mqtt://127.0.0.1:1883` | MQTT endpoint (`mqtt://` or `ws://`) |
+| `--admin` | `GROVEMQ_ADMIN_URL` | `http://127.0.0.1:18083` | Dashboard port: admin API + HTTP JSON-RPC gateway |
+| `--user` / `--pass` | `GROVEMQ_ADMIN_USER` / `GROVEMQ_ADMIN_PASS` | `admin` / `public` | Dashboard basic-auth credentials |
+| `--agent` | `GROVEMQ_A2A_AGENT` | `acme/weather/agent-1` | Three-part agent address used by the test |
+| `--skip-gateway` | `GROVEMQ_A2A_SKIP_GATEWAY` | off | Skip step 6 |
+| `--strict-content-type` | `GROVEMQ_A2A_STRICT_CONTENT_TYPE` | off | Treat a missing `application/a2a+json` Content Type as a failure |
+| `--timeout` | `GROVEMQ_A2A_TIMEOUT_MS` | `5000` | Per-step wait budget in milliseconds |
+
+The script exits with code 0 only when every step passes, and it always clears the retained Agent Card it created, so repeated runs are idempotent.
+
+> **Known gap**: the broker currently drops the MQTT 5 Content Type property when forwarding a PUBLISH (the internal `session.Publish` message has no field for it), so step 5 reports a warning instead of a pass. Use `--strict-content-type` once the broker forwards it.
 
 ## QoS test semantics
 
@@ -79,6 +125,9 @@ grovemq-lab/
 │   ├── reports.js      # run history and export
 │   ├── cluster.js      # cross-node routing test
 │   └── app.js          # navigation and module initialization
+├── tools/
+│   └── a2a-p0-smoke.mjs # Node smoke test for the A2A over MQTT binding
+├── package.json        # dev dependency for the A2A smoke test (mqtt)
 └── vendor/mqtt.min.js  # bundled MQTT.js browser build (v5.10.4)
 ```
 

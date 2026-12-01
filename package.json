@@ -1,0 +1,13 @@
+{
+  "name": "grovemq-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-based test console for GroveMQ, plus Node smoke tests for the A2A over MQTT binding.",
+  "type": "module",
+  "scripts": {
+    "a2a:smoke": "node tools/a2a-p0-smoke.mjs"
+  },
+  "devDependencies": {
+    "mqtt": "^5.17.0"
+  }
+}
