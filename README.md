@@ -14,7 +14,8 @@ GroveMQ Lab is an MQTT testing workbench for developers and testers. Connect a b
 - **QoS assurance tests**: the publisher and subscriber can use different connections (different broker nodes). Built-in scenarios: QoS 0, QoS 1, QoS 2, QoS downgrade, reconnect and redelivery, and ordering / duplicate detection. Reports lost, duplicate and out-of-order messages, average and P99 latency, plus assertion results.
 - **Packet tracing**: captures CONNECT, CONNACK, PUBLISH, PUBACK, PUBREC, PUBREL, PUBCOMP, SUBSCRIBE, SUBACK and other packets via MQTT.js `packetsend` / `packetreceive` events.
 - **Cluster routing test**: choose different nodes as publisher and subscriber, then reuse the QoS engine to verify cross-node delivery and latency.
-- **A2A over MQTT smoke test**: a Node script drives the full A2A path — Agent Card registration, discovery, `message/send` with MQTT 5 Response Topic + Correlation Data, a `COMPLETED` Task with Artifacts, and unregistration — over MQTT and through the HTTP JSON-RPC gateway.
+- **A2A lab**: a browser page that runs the whole A2A over MQTT loop — a simulated agent publishes its Agent Card, third parties discover it from the retained card, callers send `message/send` with MQTT 5 Response Topic + Correlation Data, and every call is checked against six assertions. Also covers streaming events, failure semantics, caller timeouts and `$share` work-pool distribution.
+- **A2A over MQTT smoke test**: a Node script drives the same loop headlessly, for CI.
 - **Test reports**: run history, assertion details and JSON export. All data stays in browser localStorage and is never uploaded.
 
 ## Quick start
@@ -52,17 +53,7 @@ Open <http://localhost:8080>. You can also open `index.html` directly — MQTT.j
 
 The workbench defaults to `ws://localhost:8087/mqtt` for `ws` and `wss://localhost:8084/mqtt` for `wss`.
 
-## A2A over MQTT smoke test
-
-`tools/a2a-p0-smoke.mjs` proves the whole A2A over MQTT path against a live node in a single run:
-
-1. an agent connects with a Client ID equal to its `{org}/{unit}/{agent}` address
-2. the agent publishes an Agent Card to `$a2a/v1/discovery/{org}/{unit}/{agent}` (QoS 1 + RETAIN) and the Registry indexes it
-3. a third party discovers the agent from the retained card
-4. a caller sends a JSON-RPC `message/send` to `$a2a/v1/{org}/{unit}/{agent}/requests` carrying MQTT 5 Response Topic + Correlation Data
-5. the agent answers with a `COMPLETED` Task that carries an Artifact
-6. the same task also runs through the HTTP JSON-RPC gateway on the dashboard port
-7. the agent unregisters by clearing the retained card
+## A2A over MQTT
 
 A2A is off by default and the flags are read at startup only:
 
@@ -73,6 +64,31 @@ broker:
   a2a_gateway:
     enabled: true
 ```
+
+### In the browser (no tooling required)
+
+Open **A2A lab** in the sidebar (or `#a2a`) and you can run the whole loop on one page:
+
+1. connect to the broker (the URL is prefilled from your saved connection profiles)
+2. start the simulated agent — it registers an Agent Card, subscribes to `.../requests` and answers automatically
+3. watch the agent appear under **Discovery**, read back from the retained card
+4. send a task and read the six assertions: JSON-RPC 2.0, ID echo, correlation match, Content Type, terminal state, artifacts
+5. run the work-pool test to see `$share` distribute tasks across workers
+6. unregister and confirm the card disappears
+
+The simulated agent has four reply modes — completed with an artifact, streaming (`WORKING` → artifacts → `COMPLETED`), failed, and silent (to test caller timeouts). The page talks MQTT only, so it needs no CORS and never touches the dashboard admin API.
+
+### From the command line
+
+`tools/a2a-p0-smoke.mjs` proves the whole A2A over MQTT path against a live node in a single run:
+
+1. an agent connects with a Client ID equal to its `{org}/{unit}/{agent}` address
+2. the agent publishes an Agent Card to `$a2a/v1/discovery/{org}/{unit}/{agent}` (QoS 1 + RETAIN) and the Registry indexes it
+3. a third party discovers the agent from the retained card
+4. a caller sends a JSON-RPC `message/send` to `$a2a/v1/{org}/{unit}/{agent}/requests` carrying MQTT 5 Response Topic + Correlation Data
+5. the agent answers with a `COMPLETED` Task that carries an Artifact
+6. the same task also runs through the HTTP JSON-RPC gateway on the dashboard port
+7. the agent unregisters by clearing the retained card
 
 Then run:
 
@@ -143,6 +159,7 @@ grovemq-lab/
 │   ├── trace.js        # packet capture and details
 │   ├── scenarios.js    # predefined scenario definitions
 │   ├── qos-lab.js      # end-to-end QoS engine and assertions
+│   ├── a2a.js          # A2A lab: simulated agent, discovery, caller, work pool
 │   ├── reports.js      # run history and export
 │   ├── cluster.js      # cross-node routing test
 │   └── app.js          # navigation and module initialization

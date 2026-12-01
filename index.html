@@ -18,6 +18,7 @@
       <button class="nav-item" data-view="publish" data-title="消息发布"><svg class="ico" viewBox="0 0 24 24"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-8-8-4L21 3z"/></svg><span>消息发布</span></button>
       <button class="nav-item" data-view="subscribe" data-title="订阅与消息流"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5z"/><path d="M8 9h8M8 12h5"/></svg><span>订阅与消息流</span></button>
       <button class="nav-item" data-view="qos" data-title="QoS 保障测试"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg><span>QoS 保障测试</span></button>
+      <button class="nav-item" data-view="a2a" data-title="A2A 实验室"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M12 4v4M9 13h.01M15 13h.01M9 19v2M15 19v2"/></svg><span>A2A 实验室</span></button>
       <div class="nav-label">测试资产</div>
       <button class="nav-item" data-view="scenarios" data-title="场景用例库"><svg class="ico" viewBox="0 0 24 24"><path d="M8 4h11a2 2 0 0 1 2 2v14H5V6a2 2 0 0 1 2-2h1zM9 4v4h6V4M8 12h8M8 16h5"/></svg><span>场景用例库</span></button>
       <button class="nav-item" data-view="trace" data-title="报文追踪"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>报文追踪</span></button>
@@ -157,6 +158,113 @@
         </div>
       </section>
 
+      <!-- A2A 实验室 -->
+      <section class="view" id="view-a2a">
+        <div class="page-head">
+          <div><h1>A2A 实验室</h1><p>在浏览器里跑通 A2A over MQTT：注册 Agent Card、发现、发任务、收 Artifact、注销</p></div>
+          <div class="row"><span class="badge gray" id="a2aBrokerBadge"><i class="dot"></i>未连接</span><button class="btn primary" id="btnA2aConnect">连接 Broker</button></div>
+        </div>
+
+        <div class="notice info"><b>A2A 依赖：</b><span>Broker 需在启动配置中开启 <span class="code-inline">broker.a2a_registry.enabled</span> 与 <span class="code-inline">broker.a2a_gateway.enabled</span>。本页通过 MQTT over WebSocket 直接操作 <span class="code-inline">$a2a/v1/</span> 主题，不依赖 Dashboard 端口。</span></div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head"><h2>1 · 连接与身份</h2><span class="badge gray" id="a2aConnState">未连接</span></div>
+          <div class="card-body">
+            <div class="field-row">
+              <div class="field" style="margin-bottom:0"><label>Broker 地址（WebSocket）</label><input class="input" id="a2aUrl" placeholder="ws://localhost:8087/mqtt"></div>
+              <div class="field" style="margin-bottom:0"><label>从连接配置载入</label><select class="select input" id="a2aProfile" data-conn-select></select></div>
+            </div>
+            <div class="field-row" style="margin-top:12px">
+              <div class="field" style="margin-bottom:0"><label>用户名（可选）</label><input class="input" id="a2aUser" placeholder="test"></div>
+              <div class="field" style="margin-bottom:0"><label>密码（可选）</label><input class="input" id="a2aPass" type="password" placeholder="test"></div>
+            </div>
+            <div class="form-note">A2A 要求 Agent 的 MQTT Client ID <b>等于</b>它的三段式地址（org/unit/agent），所以本页会为每个角色单独建连，不复用连接管理里的控制台连接。</div>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><div><h2>2 · Agent 模拟器</h2><div class="sub">以 Agent 身份注册卡片、订阅请求主题并自动应答</div></div><span class="badge gray" id="a2aAgentBadge">未启动</span></div>
+              <div class="card-body">
+                <div class="field-row">
+                  <div class="field" style="margin-bottom:0"><label>Agent 地址</label><input class="input" id="a2aAgentAddr" value="acme/weather/agent-1"></div>
+                  <div class="field" style="margin-bottom:0"><label>应答模式</label><select class="select input" id="a2aAgentMode">
+                    <option value="completed">COMPLETED + Artifact</option>
+                    <option value="stream">WORKING → 分片 → COMPLETED</option>
+                    <option value="failed">FAILED（错误语义）</option>
+                    <option value="silent">不自动应答（测超时）</option>
+                  </select></div>
+                </div>
+                <div class="field-row" style="margin-top:12px">
+                  <div class="field" style="margin-bottom:0"><label>应答延迟 (ms)</label><input class="input" id="a2aAgentDelay" value="0"></div>
+                  <div class="field" style="margin-bottom:0"><label>Artifact 文本</label><input class="input" id="a2aAgentArtifact" value="上海：24℃，晴"></div>
+                </div>
+                <div class="row" style="margin-top:15px"><button class="btn primary" id="btnA2aStartAgent">启动 Agent</button><button class="btn danger" id="btnA2aStopAgent">注销并断开</button><span class="small faint" id="a2aAgentStat">已处理 0 个任务</span></div>
+                <details style="margin-top:14px"><summary>Agent Card 预览</summary><div class="detail-body"><pre class="json" id="a2aCardPreview">启动后生成</pre></div></details>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><div><h2>3 · 发现</h2><div class="sub">订阅 <span class="mono">$a2a/v1/discovery/#</span> 读取保留卡片</div></div><div class="row"><span class="badge gray" id="a2aCardCount">0 个</span><button class="btn sm" id="btnA2aRefreshDiscover">刷新</button></div></div>
+              <table class="table"><thead><tr><th>地址</th><th>名称</th><th>版本</th><th>技能</th><th>来源</th><th style="width:76px">操作</th></tr></thead><tbody id="a2aDiscoveryBody"><tr><td colspan="6"><div class="empty">连接 Broker 后自动订阅发现主题</div></td></tr></tbody></table>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><div><h2>4 · 工作池分发</h2><div class="sub">多个 worker 用 <span class="mono">$share</span> 抢同一个请求主题</div></div><span class="badge gray" id="a2aPoolBadge">未运行</span></div>
+              <div class="card-body">
+                <div class="field-row">
+                  <div class="field" style="margin-bottom:0"><label>共享组名</label><input class="input" id="a2aPoolGroup" value="labpool"></div>
+                  <div class="field" style="margin-bottom:0"><label>Worker 数</label><input class="input" id="a2aPoolWorkers" value="3"></div>
+                </div>
+                <div class="field-row" style="margin-top:12px">
+                  <div class="field" style="margin-bottom:0"><label>任务数</label><input class="input" id="a2aPoolTasks" value="9"></div>
+                  <div class="field" style="margin-bottom:0"><label>目标地址</label><input class="input" id="a2aPoolAddr" value="acme/weather/agent-1"></div>
+                </div>
+                <button class="btn primary" id="btnA2aRunPool" style="width:100%;margin-top:15px">运行分发测试</button>
+                <div id="a2aPoolResult" style="margin-top:13px"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><div><h2>5 · 调用 Agent</h2><div class="sub">带 Response Topic 与 Correlation Data 发任务</div></div><span class="badge gray" id="a2aCallBadge">未发送</span></div>
+              <div class="card-body">
+                <div class="field-row">
+                  <div class="field" style="margin-bottom:0"><label>目标地址</label><input class="input" id="a2aCallAddr" value="acme/weather/agent-1"></div>
+                  <div class="field" style="margin-bottom:0"><label>方法</label><select class="select input" id="a2aCallMethod"><option value="message/send">message/send</option><option value="message/stream">message/stream</option><option value="tasks/get">tasks/get</option></select></div>
+                </div>
+                <div class="field" style="margin-top:12px;margin-bottom:0"><label>请求体（JSON-RPC 2.0）</label><textarea class="textarea" id="a2aCallBody" style="min-height:190px"></textarea></div>
+                <div class="row" style="margin-top:12px"><div class="field" style="margin:0;flex:0 0 108px"><label>超时 (ms)</label><input class="input" id="a2aCallTimeout" value="5000"></div><button class="btn primary" id="btnA2aSend" style="flex:1">发送任务</button><button class="btn" id="btnA2aResetBody">重置</button></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><div><h2>调用结果</h2><div class="sub" id="a2aResultSub">尚未发送</div></div><span class="badge gray" id="a2aResultBadge">—</span></div>
+              <div class="card-body">
+                <div class="verdict" id="a2aVerdict"><div class="v-icon">·</div><div><h3 id="a2aVerdictText">等待调用</h3><p id="a2aVerdictSub">发送任务后显示真实断言结果</p></div></div>
+                <div class="stat-grid" style="grid-template-columns:repeat(4,1fr);margin-top:14px">
+                  <div class="stat"><div class="s-label">往返耗时</div><div class="s-val" id="a2aStRtt">—</div></div>
+                  <div class="stat"><div class="s-label">Task 状态</div><div class="s-val" id="a2aStState" style="font-size:14px">—</div></div>
+                  <div class="stat"><div class="s-label">Artifact</div><div class="s-val" id="a2aStArtifacts">0</div></div>
+                  <div class="stat"><div class="s-label">断言</div><div class="s-val" id="a2aStAssert" style="font-size:14px">—</div></div>
+                </div>
+                <hr class="sep-line">
+                <div class="row" style="justify-content:space-between;margin-bottom:5px"><b class="small">断言集</b><span class="badge gray" id="a2aAssertBadge">0 / 0 通过</span></div>
+                <div id="a2aAssertList"><div class="empty" style="padding:14px">尚未调用</div></div>
+                <details style="margin-top:14px"><summary>原始响应</summary><div class="detail-body"><pre class="json" id="a2aRawResponse">—</pre></div></details>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h2>事件时间线</h2><button class="btn sm ghost" id="btnA2aClearLog">清空</button></div>
+              <div class="card-body" style="padding:12px"><div class="run-log" id="a2aLog" style="max-height:220px">等待操作…</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- 场景库 -->
       <section class="view" id="view-scenarios">
         <div class="page-head"><div><h1>场景用例库</h1><p>预置协议、QoS、会话、安全与集群测试项，点击即可载入 QoS 实验室</p></div><button class="btn primary" id="btnNewScenario">+ 新建用例</button></div>
@@ -216,6 +324,7 @@
 <script src="js/publisher.js"></script>
 <script src="js/scenarios.js"></script>
 <script src="js/qos-lab.js"></script>
+<script src="js/a2a.js"></script>
 <script src="js/reports.js"></script>
 <script src="js/cluster.js"></script>
 <script src="js/app.js"></script>

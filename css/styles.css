@@ -235,6 +235,14 @@ hr.sep-line{border:0;border-top:1px solid var(--border);margin:16px 0}
 .tl-step.skipped{opacity:.55;border-style:dashed}
 .assert.fail .tick{background:var(--red-soft);color:var(--red)}
 .assert.fail{color:var(--red)}
+.assert.warn .tick{background:var(--amber-soft);color:var(--amber)}
+.assert.warn{color:var(--amber)}
+.log-line{display:flex;gap:8px;white-space:pre-wrap;word-break:break-word}
+.log-line .lt{color:#98a2b3;flex:0 0 78px}
+.log-line .lm{flex:1;min-width:0}
+.log-line.ok .lm{color:var(--primary-dark)}
+.log-line.warn .lm{color:var(--amber)}
+.log-line.err .lm{color:var(--red)}
 .mini-bar{display:inline-block;width:60px;height:6px;border-radius:99px;background:#eef1f6;overflow:hidden;vertical-align:middle;margin-left:8px}
 .mini-bar i{display:block;height:100%;background:var(--primary)}
 .code-inline{background:#f2f5f9;border:1px solid var(--border);border-radius:5px;padding:1px 5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#344054}

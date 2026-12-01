@@ -43,8 +43,8 @@ broker:
 | 层 | 验证什么 | 跑在哪 | 命令 | 耗时 |
 | --- | --- | --- | --- | --- |
 | L1 契约 | 线格式、JSON-RPC 映射、QoS 语义、PUBACK 语义、流式事件 | 进程内 broker，无需 Docker | `go test ./tests/contract -run A2A -count=1` | ~3s |
-| L2 闭环 | 真实集群上「注册 → 发现 → 发任务 → 收 Artifact → 注销」 | 运行中的集群 | `node tools/a2a-p0-smoke.mjs` | ~2s |
-| L3 专项 | 工作池分发、身份绑定、限额、状态流转、网关错误面 | 运行中的集群 | `node tools/a2a-suite.mjs` | ~15s |
+| L2 闭环 | 真实集群上「注册 → 发现 → 发任务 → 收 Artifact → 注销」 | 运行中的集群 | 浏览器 `#a2a` 页面，或 `node tools/a2a-p0-smoke.mjs` | ~2s |
+| L3 专项 | 工作池分发、身份绑定、限额、状态流转、网关错误面 | 运行中的集群 | `node tools/a2a-suite.mjs`（浏览器页面覆盖其中一部分） | ~15s |
 | L4 观测 | 指标、管理 API、状态一致性 | 集群 + Prometheus | `curl` / Dashboard | 即时 |
 | L5 性能 | 注册吞吐、发现查询、Hook 开销 | 本机基准 / k6 | `go test ./tests/load -bench A2ABaseline` | ~2s |
 
@@ -52,7 +52,36 @@ broker:
 
 ---
 
-## 2. L1：契约测试（进程内，秒级）
+## 2. 浏览器里的 A2A 实验室（最快上手）
+
+打开 <https://grovemq-lab.riemann-chow.cn/#a2a>（或本地 `index.html#a2a`），页面上就能跑完整闭环——不需要 Node，也不需要命令行。
+
+| 区块 | 作用 |
+| --- | --- |
+| 1 · 连接与身份 | 填 WebSocket 地址（可从「连接管理」一键载入），建立控制台连接并自动订阅 `$a2a/v1/discovery/#` |
+| 2 · Agent 模拟器 | 以 `org/unit/agent` 身份接入、发布保留卡片、订阅 `.../requests` 并自动应答 |
+| 3 · 发现 | 从保留消息列出所有 Agent 卡片，点「填入」直接带到调用区 |
+| 4 · 工作池分发 | 起 N 个 worker 用 `$share/{group}/...` 抢同一个请求主题，统计每个 worker 的消费数 |
+| 5 · 调用 Agent | 发 `message/send` / `message/stream` / `tasks/get`，带 Response Topic + Correlation Data |
+| 调用结果 | 往返耗时、Task 状态、Artifact 数、断言集 |
+| 事件时间线 | 逐条记录发布、接收与流式事件，可直接截图当证据 |
+
+Agent 模拟器有四种应答模式，分别对应四类验证：
+
+| 模式 | 行为 | 用来验证 |
+| --- | --- | --- |
+| `COMPLETED + Artifact` | 直接回终态任务 | 主链路 |
+| `WORKING → 分片 → COMPLETED` | 先往 `tasks/{id}/status`、`/artifacts` 推流式事件，再回终态 | 流式订阅 |
+| `FAILED` | 回 FAILED + `status.message` | 失败语义 |
+| `不自动应答` | 丢弃请求 | 调用端超时与错误处理 |
+
+每次调用会自动跑六项断言：JSON-RPC 2.0、ID 回显、Correlation 匹配、Content Type、终态、Artifact（FAILED 时改为校验 `status.message`）。其中 Content Type 因 Broker 会丢属性，目前是**告警**而非失败。
+
+页面不调用 Dashboard 的管理 API，全部走 MQTT，所以**不需要 CORS**，也不必对外暴露 18083。
+
+---
+
+## 3. L1：契约测试（进程内，秒级）
 
 在 GroveMQ 仓库根目录：
 
@@ -86,7 +115,7 @@ go test ./tests/contract -run 'TestA2ASharedSubscriptionWorkPool' -count=1 -v
 
 ---
 
-## 3. L2：真实集群闭环（P0）
+## 4. L2：真实集群闭环（P0）
 
 ```bash
 cd grovemq-lab
@@ -121,7 +150,7 @@ node tools/a2a-p0-smoke.mjs \
 
 ---
 
-## 4. L3：真实集群专项
+## 5. L3：真实集群专项
 
 ```bash
 node tools/a2a-suite.mjs              # 全部
@@ -146,7 +175,7 @@ node tools/a2a-suite.mjs --case=workpool,identity
 
 ---
 
-## 5. L4：观测面（出了问题看哪里）
+## 6. L4：观测面（出了问题看哪里）
 
 ### 管理 API（Dashboard 端口，Basic Auth）
 
@@ -182,7 +211,7 @@ curl -s http://localhost:8082/metrics | grep '^a2a_'
 
 ---
 
-## 6. L5：性能与容量
+## 7. L5：性能与容量
 
 ```bash
 # 注册/发现/Hook 的微基准
@@ -196,9 +225,9 @@ k6 run tests/load/k6_stress.js
 
 ---
 
-## 7. 手工快速验证（不写代码）
+## 8. 手工验证（浏览器控制台片段）
 
-浏览器控制台里就能做的事（用 lab 自己的连接即可）：
+日常验证用第 2 节的页面就够了，下面这些片段留给「页面没覆盖到的角落」，比如直接查注册表、直接打网关。
 
 ```js
 // 看当前注册了哪些 agent
@@ -217,7 +246,7 @@ await (await fetch('http://localhost:18083/a2a/v1/acme/weather/agent-1', {
 
 ---
 
-## 8. 已知缺口（测出来的真实问题，不是测试脚本的问题）
+## 9. 已知缺口（测出来的真实问题，不是测试脚本的问题）
 
 | 缺口 | 现象 | 影响 | 状态 |
 | --- | --- | --- | --- |

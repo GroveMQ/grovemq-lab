@@ -32,6 +32,7 @@
     L.publisher.init();
     L.scenarios.init();
     L.qosLab.init();
+    L.a2a.init();
     L.reports.init();
     L.cluster.init();
 

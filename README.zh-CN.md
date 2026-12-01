@@ -14,7 +14,8 @@ GroveMQ Lab 是一个面向研发与测试的 MQTT 测试台：在浏览器里�
 - **QoS 保障测试**：发布端与订阅端可以使用不同连接（不同 Broker 节点）。内置 QoS 0 / QoS 1 / QoS 2 / QoS 降级 / 断线重连重传 / 顺序与重复检测，统计丢失、重复、乱序、平均延迟、P99，并生成断言结果。
 - **报文追踪**：基于 MQTT.js 的 `packetsend` / `packetreceive` 事件捕获 CONNECT、CONNACK、PUBLISH、PUBACK、PUBREC、PUBREL、PUBCOMP、SUBSCRIBE、SUBACK 等报文。
 - **集群路由测试**：选择发布端与订阅端在不同节点，复用 QoS 引擎验证跨节点送达率与延迟。
-- **A2A over MQTT 冒烟测试**：用 Node 脚本跑通整条 A2A 链路——Agent Card 注册、发现、带 MQTT 5 Response Topic + Correlation Data 的 `message/send`、返回带 Artifact 的 `COMPLETED` Task、注销，并额外覆盖 HTTP JSON-RPC 网关。
+- **A2A 实验室**：浏览器里跑完整 A2A over MQTT 闭环——模拟 Agent 发布卡片、第三方从保留消息发现、调用方带 Response Topic + Correlation Data 发任务，每次调用自动跑六项断言；另含流式事件、失败语义、调用超时与 `$share` 工作池分发。
+- **A2A over MQTT 冒烟脚本**：同一条链路用 Node 脚本无头跑一遍，可放进 CI。
 - **测试报告**：运行记录、断言明细、JSON 导出；全部数据保存在浏览器 localStorage，不上传服务器。
 
 ## 快速开始
@@ -52,17 +53,7 @@ python3 -m http.server 8080
 
 测试台默认地址为 `ws://localhost:8087/mqtt`（ws）与 `wss://localhost:8084/mqtt`（wss）。
 
-## A2A over MQTT 冒烟测试
-
-`tools/a2a-p0-smoke.mjs` 用一次运行验证整条 A2A over MQTT 链路：
-
-1. Agent 以等于 `{org}/{unit}/{agent}` 地址的 Client ID 接入
-2. Agent 把 Agent Card 发布到 `$a2a/v1/discovery/{org}/{unit}/{agent}`（QoS 1 + RETAIN），Registry 完成索引
-3. 第三方从保留消息中发现该 Agent
-4. 调用方把 JSON-RPC `message/send` 发到 `$a2a/v1/{org}/{unit}/{agent}/requests`，携带 MQTT 5 Response Topic + Correlation Data
-5. Agent 返回带 Artifact 的 `COMPLETED` Task
-6. 同一条任务再走一遍 Dashboard 端口上的 HTTP JSON-RPC 网关
-7. Agent 通过清空保留消息注销
+## A2A over MQTT
 
 A2A 默认关闭，且只在启动时读取配置：
 
@@ -73,6 +64,31 @@ broker:
   a2a_gateway:
     enabled: true
 ```
+
+### 在浏览器里测（无需任何命令行）
+
+打开左侧「A2A 实验室」（或直接访问 `#a2a`），一个页面跑完整个闭环：
+
+1. 连接 Broker（地址会自动从已保存的连接配置里带出来）
+2. 启动模拟 Agent —— 注册 Agent Card、订阅 `.../requests`、自动应答
+3. 在「发现」里看到该 Agent（来自保留卡片回放）
+4. 发送任务，查看六项断言：JSON-RPC 2.0、ID 回显、Correlation 匹配、Content Type、终态、Artifact
+5. 运行工作池测试，看 `$share` 如何把任务分给多个 worker
+6. 注销，确认卡片从发现列表消失
+
+模拟 Agent 有四种应答模式：完成并返回 Artifact、流式（`WORKING` → Artifact → `COMPLETED`）、失败、不自动应答（用于验证调用端超时）。页面只走 MQTT，**不需要 CORS**，也不会访问 Dashboard 的管理接口。
+
+### 用命令行跑
+
+`tools/a2a-p0-smoke.mjs` 用一次运行验证整条 A2A over MQTT 链路：
+
+1. Agent 以等于 `{org}/{unit}/{agent}` 地址的 Client ID 接入
+2. Agent 把 Agent Card 发布到 `$a2a/v1/discovery/{org}/{unit}/{agent}`（QoS 1 + RETAIN），Registry 完成索引
+3. 第三方从保留消息中发现该 Agent
+4. 调用方把 JSON-RPC `message/send` 发到 `$a2a/v1/{org}/{unit}/{agent}/requests`，携带 MQTT 5 Response Topic + Correlation Data
+5. Agent 返回带 Artifact 的 `COMPLETED` Task
+6. 同一条任务再走一遍 Dashboard 端口上的 HTTP JSON-RPC 网关
+7. Agent 通过清空保留消息注销
 
 然后运行：
 
@@ -143,6 +159,7 @@ grovemq-lab/
 │   ├── trace.js        # 报文捕获与详情
 │   ├── scenarios.js    # 预置场景定义
 │   ├── qos-lab.js      # QoS 端到端测试引擎与断言
+│   ├── a2a.js          # A2A 实验室：模拟 Agent、发现、调用、工作池
 │   ├── reports.js      # 运行记录与导出
 │   ├── cluster.js      # 跨节点路由测试
 │   └── app.js          # 导航与模块初始化
