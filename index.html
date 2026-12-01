@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GroveMQ Lab · MQTT 测试台</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">G</div><div><div class="brand-name">GroveMQ Lab</div><div class="brand-sub">MQTT 测试台</div></div></div>
+    <nav class="nav">
+      <div class="nav-label">工作台</div>
+      <button class="nav-item active" data-view="overview" data-title="概览"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>概览</span></button>
+      <div class="nav-label">测试执行</div>
+      <button class="nav-item" data-view="connections" data-title="连接管理"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3v5M16 3v5M5 8h14v4a7 7 0 0 1-14 0V8zM12 19v3"/></svg><span>连接管理</span></button>
+      <button class="nav-item" data-view="publish" data-title="消息发布"><svg class="ico" viewBox="0 0 24 24"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-8-8-4L21 3z"/></svg><span>消息发布</span></button>
+      <button class="nav-item" data-view="subscribe" data-title="订阅与消息流"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5z"/><path d="M8 9h8M8 12h5"/></svg><span>订阅与消息流</span></button>
+      <button class="nav-item" data-view="qos" data-title="QoS 保障测试"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg><span>QoS 保障测试</span></button>
+      <div class="nav-label">测试资产</div>
+      <button class="nav-item" data-view="scenarios" data-title="场景用例库"><svg class="ico" viewBox="0 0 24 24"><path d="M8 4h11a2 2 0 0 1 2 2v14H5V6a2 2 0 0 1 2-2h1zM9 4v4h6V4M8 12h8M8 16h5"/></svg><span>场景用例库</span></button>
+      <button class="nav-item" data-view="trace" data-title="报文追踪"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>报文追踪</span></button>
+      <button class="nav-item" data-view="cluster" data-title="集群路由测试"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6.3 15.8M13 7.3l4.7 8.5M7.5 18h9"/></svg><span>集群路由测试</span></button>
+      <button class="nav-item" data-view="reports" data-title="测试报告"><svg class="ico" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5V3zM14 3v5h5M8 13h8M8 17h5"/></svg><span>测试报告</span></button>
+    </nav>
+    <div class="nav-foot">GroveMQ Lab · v1.0</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb"><span>GroveMQ Lab</span><span class="sep">/</span><strong id="crumbTitle">概览</strong></div>
+      <div class="top-actions">
+        <select id="envSelect" class="select sm"><option value="all">全部环境</option><option value="local">本地单节点</option><option value="docker">Docker 集群</option><option value="k8s">K8s 测试集群</option></select>
+        <span class="status-pill" id="brokerStatus"><i class="dot amber"></i>Broker 未连接</span>
+        <span class="avatar">LAB</span>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- 概览 -->
+      <section class="view active" id="view-overview">
+        <div class="page-head"><div><h1>测试工作台</h1><p>连接 Broker、验证发布订阅与 QoS 语义，查看测试证据</p></div><button class="btn primary" data-go="qos">开始 QoS 测试</button></div>
+        <div class="notice info"><b>使用前：</b><span>在 Broker 的 config.yaml 中启用 <span class="code-inline">websocket_port</span>（例如 8083），本工具通过 MQTT over WebSocket 连接。连接参数在「连接管理」中配置并保存在浏览器本地。</span></div>
+        <div class="grid g4" style="margin-bottom:16px">
+          <div class="card kpi"><div class="k-label">已保存连接</div><div class="k-val" id="overviewConnections">3</div><div class="k-foot">支持发布端 / 订阅端不同节点</div></div>
+          <div class="card kpi"><div class="k-label">测试运行</div><div class="k-val" id="reportTotal">0</div><div class="k-foot">保存在浏览器本地</div></div>
+          <div class="card kpi"><div class="k-label">通过率</div><div class="k-val" style="color:var(--primary-dark)" id="reportPassRate">—</div><div class="k-foot">基于已保存运行记录</div></div>
+          <div class="card kpi"><div class="k-label">失败用例</div><div class="k-val" style="color:var(--amber)" id="reportFailures">0</div><div class="k-foot">可在报告中查看详情</div></div>
+        </div>
+        <div class="grid g3" style="margin-bottom:16px">
+          <button class="quick" data-go="publish"><div class="q-ico"><svg class="ico" viewBox="0 0 24 24"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-8-8-4L21 3z"/></svg></div><h3>快速发布 / 订阅</h3><p>选连接、填 Topic、设 QoS 与 Payload，实时看到消息送达。</p><div class="q-link">打开消息工坊 →</div></button>
+          <button class="quick" data-go="qos"><div class="q-ico"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>QoS 三档对比验证</h3><p>一键运行 QoS 0/1/2，校验丢失、重复、乱序与 ACK 握手链路。</p><div class="q-link">进入 QoS 实验室 →</div></button>
+          <button class="quick" data-go="cluster"><div class="q-ico"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6.3 15.8M13 7.3l4.7 8.5"/></svg></div><h3>跨节点路由测试</h3><p>发布端连 Node-1，订阅端连 Node-2，验证集群消息路由与延迟。</p><div class="q-link">查看集群拓扑 →</div></button>
+        </div>
+        <div class="split">
+          <div class="card"><div class="card-head"><div><h2>最近测试运行</h2><div class="sub">点击报告查看断言与统计明细</div></div><button class="btn sm ghost" data-go="reports">查看全部</button></div><table class="table"><thead><tr><th>运行 ID</th><th>场景</th><th>结果</th><th>耗时</th><th>时间</th><th></th></tr></thead><tbody id="overviewRunsBody"></tbody></table></div>
+          <div class="stack">
+            <div class="card"><div class="card-head"><h2>Broker 连接</h2><span class="badge gray">WebSocket</span></div><div class="card-body"><div class="small muted" style="line-height:1.8">当前工具使用 MQTT over WebSocket 直连 Broker。默认地址 <span class="code-inline">ws://localhost:8083/mqtt</span>，可在连接管理中修改，也支持 wss / 路径 / 认证 / MQTT 5.0 属性。</div><hr class="sep-line"><button class="btn sm" data-go="connections" style="width:100%">管理连接配置</button></div></div>
+            <div class="card"><div class="card-head"><h2>实时消息流</h2><span class="badge gray">最近 4 条</span></div><div class="card-body" id="miniStream" style="padding:8px 12px"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 连接管理 -->
+      <section class="view" id="view-connections">
+        <div class="page-head"><div><h1>连接管理</h1><p>保存多套 Broker 配置，发布端、订阅端和测试场景可分别复用</p></div><button class="btn primary" id="btnNewConn">+ 新建连接</button></div>
+        <div class="split-rev">
+          <div class="card"><div class="card-head"><h2>已保存连接</h2><span class="badge gray">本地存储</span></div><div class="card-body"><div id="connList"></div><div class="form-note">拓扑提示：测试跨节点路由时，发布端与订阅端选择不同连接即可。连接配置不会上传到任何服务器。</div></div></div>
+          <div class="card"><div class="card-head"><div><h2 id="connTitle">连接配置</h2><div class="sub">修改后点击「测试连接」验证</div></div><span class="badge blue">MQTT 5.0</span></div><div class="card-body">
+            <div class="field-row"><div class="field"><label>连接名称</label><input class="input" id="connName"></div><div class="field"><label>环境</label><select class="select input" id="connEnv"><option value="local">本地单节点</option><option value="docker">Docker 集群</option><option value="k8s">K8s 测试集群</option></select></div></div>
+            <div class="field"><label>WebSocket 地址</label><input class="input" id="connUrl" placeholder="ws://localhost:8083/mqtt"><div class="hint">GroveMQ 需在 config.yaml 设置 broker.websocket_port，例如 :8083；客户端路径为 /mqtt</div></div>
+            <div class="field-row"><div class="field"><label>Client ID</label><input class="input" id="connClientId"></div><div class="field"><label>MQTT 版本</label><select class="select input" id="connVersion"><option value="5">5.0</option><option value="4">3.1.1</option></select></div></div>
+            <div class="field-row"><div class="field"><label>用户名</label><input class="input" id="connUsername" autocomplete="off"></div><div class="field"><label>密码</label><input class="input" id="connPassword" type="password" autocomplete="new-password"></div></div>
+            <div class="field-row"><div class="field"><label>Keep Alive (s)</label><input class="input" id="connKeepalive" value="60"></div><div class="field"><label>Session Expiry (s)</label><input class="input" id="connSessionExpiry" value="0"></div></div>
+            <div class="row wrap" style="gap:22px;margin-bottom:16px"><label class="switch"><input type="checkbox" id="connClean" checked>Clean Session</label></div>
+            <details><summary>遗嘱消息 (Last Will)</summary><div class="detail-body"><div class="field"><label>Will Topic</label><input class="input" id="connWillTopic" placeholder="devices/status"></div><div class="field-row"><div class="field"><label>Will Payload</label><input class="input" id="connWillPayload" value="offline"></div><div class="field"><label>Will QoS</label><select class="select input" id="connWillQos"><option>0</option><option>1</option><option>2</option></select></div></div><label class="switch"><input type="checkbox" id="connWillRetain">Retain</label></div></details>
+            <div class="conn-actions"><button class="btn primary" id="btnTestConn">测试连接</button><button class="btn" id="btnSaveConn">保存配置</button><button class="btn" id="btnToggleConn">连接 / 断开</button></div>
+            <div id="connTestResult" class="small faint" style="margin-top:12px">尚未测试连接</div>
+          </div></div>
+        </div>
+      </section>
+
+      <!-- 发布 -->
+      <section class="view" id="view-publish">
+        <div class="page-head"><div><h1>消息发布</h1><p>构造单条或连续消息，验证 QoS、Retain 与 MQTT 5.0 属性行为</p></div><div class="row"><span class="small muted">发布连接</span><select class="select sm" id="pubConnSelect" data-conn-select></select></div></div>
+        <div class="split">
+          <div class="stack">
+            <div class="card"><div class="card-head"><h2>发布参数</h2><span class="badge violet">MQTT 5.0 属性可选</span></div><div class="card-body">
+              <div class="field"><label>Topic</label><input class="input" id="pubTopic" value="devices/device001/telemetry"></div>
+              <div class="field"><label>QoS 等级</label><div class="qos-cards" id="pubQosCards">
+                <button class="qos-card" data-qos="0"><div class="top"><span class="q-num q0">QoS 0</span><span class="radio"></span></div><div class="q-name">最多一次</div><div class="q-desc">发完即忘，不等待确认，可能丢失</div></button>
+                <button class="qos-card on" data-qos="1"><div class="top"><span class="q-num q1">QoS 1</span><span class="radio"></span></div><div class="q-name">至少一次</div><div class="q-desc">等待 PUBACK，可能重复送达</div></button>
+                <button class="qos-card" data-qos="2"><div class="top"><span class="q-num q2">QoS 2</span><span class="radio"></span></div><div class="q-name">恰好一次</div><div class="q-desc">PUBREC / PUBREL / PUBCOMP 四次握手</div></button>
+              </div></div>
+              <div class="field"><label>Payload</label><div class="tabs" id="pubPayloadTabs"><button data-payload="text" class="on">文本</button><button data-payload="json">JSON</button><button data-payload="hex">Hex</button></div><textarea class="textarea" id="pubPayload">hello from grovemq-lab</textarea></div>
+              <div class="row wrap" style="gap:22px"><label class="switch"><input type="checkbox" id="pubRetain">Retain 保留消息</label></div>
+              <details style="margin-top:14px"><summary>MQTT 5.0 属性</summary><div class="detail-body"><div class="field-row"><div class="field"><label>Message Expiry (s)</label><input class="input" id="pubMsgExpiry" placeholder="不填则不过期"></div><div class="field"><label>Payload Format</label><select class="select input" id="pubPayloadFormat"><option value="">未指定</option><option value="1">1 · UTF-8</option></select></div></div><div class="field-row"><div class="field"><label>Response Topic</label><input class="input" id="pubResponseTopic" placeholder="replies/device001"></div><div class="field"><label>Correlation Data</label><input class="input" id="pubCorrelationData" placeholder="req-8f3a21"></div></div><div class="field"><label>User Properties</label><input class="input" id="pubUserProps" placeholder="source=lab, env=test"></div></div></details>
+              <div class="row" style="margin-top:18px"><button class="btn primary lg" id="btnPublish">发布消息</button><button class="btn lg" id="btnBurst">连续发布</button><button class="btn ghost" id="btnClearPublish">清空历史</button></div>
+              <div class="field-row" style="margin-top:14px"><div class="field"><label>连续发布条数</label><input class="input" id="burstCount" value="10"></div><div class="field"><label>间隔 (ms)</label><input class="input" id="burstInterval" value="50"></div></div><div class="small faint" id="burstStatus">就绪</div>
+            </div></div>
+            <div class="card"><div class="card-head"><h2>发布历史</h2><button class="btn sm ghost" id="btnClearPublishHistory" style="display:none"></button></div><table class="table"><thead><tr><th>时间</th><th>Topic</th><th>QoS</th><th>状态</th><th>RTT</th></tr></thead><tbody id="pubHistoryBody"></tbody></table></div>
+          </div>
+          <div class="stack">
+            <div class="card"><div class="card-head"><h2>最近一次发布</h2><span class="badge green" id="pubResultAck">等待发布</span></div><div class="card-body">
+              <div class="result-line"><span>Message ID</span><span id="pubResultId">—</span></div><div class="result-line"><span>有效 QoS</span><span id="pubResultQos">1</span></div><div class="result-line"><span>Retain</span><span id="pubResultRetain">false</span></div><div class="result-line"><span>往返耗时</span><span id="pubResultRtt">—</span></div><div class="result-line"><span>目标连接</span><span id="pubResultNode">—</span></div>
+            </div></div>
+            <div class="card"><div class="card-head"><h2>报文证据</h2><button class="btn sm ghost" data-go="trace">打开追踪 →</button></div><div class="card-body"><div class="small muted" style="line-height:1.8">每次发布/订阅产生的 CONNECT、PUBLISH、PUBACK、PUBREC 等报文都会被「报文追踪」页面实时捕获，可直接查看字段与方向。</div></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 订阅 -->
+      <section class="view" id="view-subscribe">
+        <div class="page-head"><div><h1>订阅与消息流</h1><p>建立订阅、查看实时消息、检查 MQTT 5.0 订阅选项与共享订阅分发</p></div><div class="row"><span class="small muted">订阅连接</span><select class="select sm" id="subConnSelect" data-conn-select></select></div></div>
+        <div class="card" style="margin-bottom:16px"><div class="card-body"><div class="row wrap" style="align-items:flex-end">
+          <div class="field" style="flex:2;min-width:240px;margin:0"><label>Topic Filter</label><input class="input" id="subTopic" value="devices/#"></div>
+          <div class="field" style="margin:0"><label>QoS</label><select class="select input" id="subQos" style="width:88px"><option>0</option><option selected>1</option><option>2</option></select></div>
+          <div class="field" style="margin:0"><label>共享组</label><input class="input" id="shareGroup" placeholder="g1" style="width:110px"></div>
+          <div class="row wrap" style="gap:14px;padding-bottom:9px"><label class="switch"><input type="checkbox" id="subNL">No Local</label><label class="switch"><input type="checkbox" id="subRAP">Retain As Published</label><label class="switch"><input type="checkbox" id="subRH" value="1">Retain Handling</label></div>
+          <button class="btn primary" id="btnAddSub" style="margin-bottom:1px">+ 添加订阅</button>
+        </div><hr class="sep-line"><div class="small faint" style="margin-bottom:8px">当前订阅</div><div id="subList"></div></div></div>
+        <div class="card"><div class="card-head"><div><h2>消息流</h2><div class="sub">点击任意一行查看 Payload、Hex 与 MQTT 5.0 属性</div></div><div class="toolbar"><input class="input" id="streamSearch" placeholder="搜索 Topic / Payload"><select class="select sm" id="streamQos"><option value="">全部 QoS</option><option value="0">QoS 0</option><option value="1">QoS 1</option><option value="2">QoS 2</option></select><button class="btn sm" id="btnPauseStream">暂停</button><button class="btn sm" id="btnClearStream">清空</button><button class="btn sm" id="btnExportStream">导出</button></div></div>
+          <table class="table"><thead><tr><th style="width:88px">时间</th><th style="width:66px">方向</th><th>Topic</th><th style="width:74px">QoS</th><th style="width:62px">Retain</th><th>Payload 摘要</th><th style="width:64px">大小</th><th style="width:100px">连接</th></tr></thead><tbody id="streamBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- QoS -->
+      <section class="view" id="view-qos">
+        <div class="page-head"><div><h1>QoS 保障测试</h1><p>选择场景、配置双端连接、注入故障，用真实消息验证语义</p></div><div class="row"><button class="btn" data-go="reports">历史结果</button><button class="btn primary" id="btnRunQosTop">运行当前场景</button></div></div>
+        <div class="stepper"><span class="step done"><b>1</b>选择场景</span><span class="step-line"></span><span class="step done"><b>2</b>配置端点与故障注入</span><span class="step-line"></span><span class="step current"><b>3</b>运行并查看断言</span><span class="step-line"></span><span class="step"><b>4</b>导出报告</span></div>
+        <div class="card" style="margin-bottom:16px"><div class="card-head"><div><h2>1 · 选择测试场景</h2><div class="sub">当前：<span id="qosSelectedName">QoS 2 恰好一次投递</span></div></div></div><div class="card-body"><div class="scenarios" id="qosScenarios"></div></div></div>
+        <div class="split">
+          <div class="stack">
+            <div class="card"><div class="card-head"><h2>2 · 测试配置</h2><span class="badge gray" id="qosExpect">期望：不丢失、不重复</span></div><div class="card-body">
+              <div class="field-row"><div class="field"><label>发布端连接</label><select class="select input" id="qosPubConn" data-conn-select></select></div><div class="field"><label>订阅端连接</label><select class="select input" id="qosSubConn" data-conn-select></select></div></div>
+              <div class="field-row"><div class="field"><label>Topic 前缀</label><input class="input" id="qosTopic" value="lab/qos/test"></div><div class="field"><label>消息条数</label><input class="input" id="qosCount" value="100"></div></div>
+              <div class="field-row"><div class="field"><label>发送间隔 (ms)</label><input class="input" id="qosInterval" value="20"></div><div class="field"><label>Payload 大小 (bytes)</label><input class="input" id="qosPayloadSize" value="256"></div></div>
+              <div class="field-row"><div class="field"><label>超时 (s)</label><input class="input" id="qosTimeout" value="10"></div><div class="field"><label>订阅 QoS</label><select class="select input" id="qosSubQos"><option value="auto">跟随场景</option><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></div></div>
+              <details><summary>故障注入（可选）</summary><div class="detail-body"><label class="switch"><input type="checkbox" id="injDelay">每条消息追加 30ms 网络延迟</label><div class="form-note">「断线重连与消息重传」场景会自动断开订阅端 2 秒并使用持久会话恢复，无需额外勾选。</div></div></details>
+              <div class="row" style="margin-top:17px"><button class="btn primary lg" id="btnRunQos">运行测试</button><button class="btn" id="btnResetQos">重置</button></div>
+              <div class="progress" style="margin-top:14px"><i id="qosProgressBar"></i></div><div class="small faint" id="qosProgressText" style="margin-top:6px">就绪 · 等待运行</div>
+            </div></div>
+            <div class="card"><div class="card-head"><h2>历史运行</h2><button class="btn sm ghost" data-go="reports">全部报告</button></div><table class="table"><thead><tr><th>时间</th><th>场景</th><th>结果</th><th>耗时</th></tr></thead><tbody id="qosHistoryBody"></tbody></table></div>
+          </div>
+          <div class="stack">
+            <div class="card"><div class="card-head"><div><h2 id="qosResultTitle">测试结果 · QoS 2 恰好一次投递</h2><div class="sub" id="qosResultSub">尚未运行 · 运行后显示真实统计</div></div><button class="btn sm" id="btnExportQos">导出报告</button></div><div class="card-body">
+              <div class="verdict"><div class="v-icon">·</div><div><h3 id="verdictText">等待运行</h3><p id="verdictSub">运行场景后将显示真实断言结果</p></div></div>
+              <div class="stat-grid" style="margin-top:15px">
+                <div class="stat"><div class="s-label">发送</div><div class="s-val" id="stSent">0</div></div><div class="stat"><div class="s-label">接收</div><div class="s-val" id="stRecv">0</div></div><div class="stat"><div class="s-label">重复</div><div class="s-val" id="stDup">0</div></div><div class="stat"><div class="s-label">丢失</div><div class="s-val" id="stLost">0</div></div><div class="stat"><div class="s-label">乱序</div><div class="s-val" id="stOrder">0</div></div><div class="stat"><div class="s-label">平均延迟</div><div class="s-val" id="stAvg">0</div></div><div class="stat"><div class="s-label">P99 延迟</div><div class="s-val" id="stP99">0</div></div>
+              </div>
+              <hr class="sep-line"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b class="small">报文握手时间线（来自真实抓包）</b><button class="btn sm ghost" data-go="trace">查看完整报文 →</button></div><div class="timeline" id="qosTimeline"></div>
+              <hr class="sep-line"><div class="row" style="justify-content:space-between"><b class="small">端到端延迟分布</b><span class="tiny faint">单位 ms</span></div><div class="hist-wrap"><div class="histogram" id="histogram"></div></div>
+              <hr class="sep-line"><div class="row" style="justify-content:space-between;margin-bottom:5px"><b class="small">断言集</b><span class="badge gray" id="assertBadge">0 / 0 通过</span></div><div id="assertList"></div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 场景库 -->
+      <section class="view" id="view-scenarios">
+        <div class="page-head"><div><h1>场景用例库</h1><p>预置协议、QoS、会话、安全与集群测试项，点击即可载入 QoS 实验室</p></div><button class="btn primary" id="btnNewScenario">+ 新建用例</button></div>
+        <div class="card"><div class="card-head"><div class="toolbar"><input class="input" id="scenarioSearch" placeholder="搜索用例名称 / 标签"><div class="row" id="catChips"><button class="chip-cat on" data-cat="全部">全部</button><button class="chip-cat" data-cat="协议基础">协议基础</button><button class="chip-cat" data-cat="QoS">QoS</button><button class="chip-cat" data-cat="会话">会话</button><button class="chip-cat" data-cat="安全">安全</button><button class="chip-cat" data-cat="集群">集群</button><button class="chip-cat" data-cat="性能">性能</button></div></div><span class="badge gray" id="scenarioCount">0 个用例</span></div>
+          <table class="table"><thead><tr><th>用例名称</th><th>分类</th><th>覆盖点</th><th>标签</th><th>最近运行</th><th>结果</th><th style="width:150px">操作</th></tr></thead><tbody id="scenariosBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- 报文追踪 -->
+      <section class="view" id="view-trace">
+        <div class="page-head"><div><h1>报文追踪</h1><p>按连接捕获 MQTT 报文交互，定位 QoS 握手、重传与原因码问题</p></div><div class="toolbar"><button class="btn" id="traceToggle">暂停抓包</button><button class="btn" id="btnClearTrace">清空</button><button class="btn" id="btnExportTrace">导出</button></div></div>
+        <div class="card"><div class="card-head"><div class="toolbar"><span class="badge gray" id="packetCount">0 个报文</span><select class="select sm" id="traceTypeFilter"><option value="">全部报文类型</option><option>PUBLISH</option><option>PUBACK</option><option>PUBREC</option><option>PUBREL</option><option>PUBCOMP</option><option>SUBSCRIBE</option><option>SUBACK</option><option>CONNACK</option></select><select class="select sm" id="traceConnFilter"><option value="">全部连接</option></select></div><span class="small faint">点击行查看报文字段</span></div>
+          <table class="table"><thead><tr><th style="width:100px">时间</th><th style="width:84px">方向</th><th style="width:120px">报文类型</th><th style="width:140px">连接</th><th style="width:80px">Packet ID</th><th>Topic / 原因码</th><th style="width:64px">QoS</th></tr></thead><tbody id="traceBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- 集群 -->
+      <section class="view" id="view-cluster">
+        <div class="page-head"><div><h1>集群路由测试</h1><p>通过不同连接作为发布端与订阅端，验证跨节点分发与延迟</p></div><span class="badge green"><i class="dot green"></i>可连接多节点</span></div>
+        <div class="split">
+          <div class="card"><div class="card-head"><h2>测试拓扑</h2><span class="small faint">发布端 → Broker 集群 → 订阅端</span></div><div class="card-body">
+            <div class="node-map"><svg width="460" height="180" viewBox="0 0 460 180"><path d="M230 52 L110 130 M230 52 L350 130 M110 130 L350 130" stroke="#9ad9c1" stroke-width="2" fill="none" stroke-dasharray="5 5"/><circle cx="230" cy="48" r="27" fill="#e9f8f2" stroke="#0f9d6e" stroke-width="2"/><text x="230" y="53" text-anchor="middle" font-size="12" fill="#0b7d58" font-weight="700">发布端</text><circle cx="105" cy="132" r="27" fill="#e9f8f2" stroke="#0f9d6e" stroke-width="2"/><text x="105" y="137" text-anchor="middle" font-size="12" fill="#0b7d58" font-weight="700">Node A</text><circle cx="355" cy="132" r="27" fill="#e9f8f2" stroke="#0f9d6e" stroke-width="2"/><text x="355" y="137" text-anchor="middle" font-size="12" fill="#0b7d58" font-weight="700">Node B</text></svg></div>
+            <div class="form-note">在「连接管理」中添加每个节点对应的 WebSocket 地址（例如 node-1:8083、node-2:8083），即可在这里分别选择。</div>
+          </div></div>
+          <div class="stack">
+            <div class="card"><div class="card-head"><h2>跨节点路由测试</h2><span class="badge violet">复用 QoS 引擎</span></div><div class="card-body">
+              <div class="field-row"><div class="field"><label>发布端连接</label><select class="select input" id="clusterPubConn" data-conn-select></select></div><div class="field"><label>订阅端连接</label><select class="select input" id="clusterSubConn" data-conn-select></select></div></div>
+              <div class="field-row"><div class="field"><label>QoS</label><select class="select input" id="clusterQos"><option>0</option><option>1</option><option selected>2</option></select></div><div class="field"><label>消息条数</label><input class="input" id="clusterCount" value="100"></div></div>
+              <button class="btn primary" id="clusterRunBtn" style="width:100%">运行跨节点路由测试</button><div class="progress" style="margin-top:14px"><i id="clusterProgress"></i></div><div class="small faint" id="clusterStatus" style="margin-top:6px">就绪</div>
+            </div></div>
+            <div class="card"><div class="card-head"><h2>测试结果</h2><span class="badge gray" id="clusterBadge">未运行</span></div><div class="card-body"><div class="kv"><span class="k">送达率</span><span id="clusterDelivery">—</span><span class="k">平均延迟</span><span id="clusterLatency">—</span><span class="k">路由路径</span><span class="mono" id="clusterRoute">—</span><span class="k">结论</span><span id="clusterVerdict">—</span></div></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 报告 -->
+      <section class="view" id="view-reports">
+        <div class="page-head"><div><h1>测试报告</h1><p>查看真实运行记录、断言明细与统计证据</p></div><button class="btn primary" id="btnExportAll">导出全部</button></div>
+        <div class="grid g4" style="margin-bottom:16px"><div class="card kpi"><div class="k-label">总运行次数</div><div class="k-val" id="reportTotal2">0</div><div class="k-foot">本地存储</div></div><div class="card kpi"><div class="k-label">通过率</div><div class="k-val" style="color:var(--primary-dark)" id="reportPassRate2">—</div><div class="k-foot">基于断言结果</div></div><div class="card kpi"><div class="k-label">平均耗时</div><div class="k-val" id="reportAvgDuration">—</div><div class="k-foot">单次运行</div></div><div class="card kpi"><div class="k-label">失败用例</div><div class="k-val" style="color:var(--amber)" id="reportFailures2">0</div><div class="k-foot">点击行查看原因</div></div></div>
+        <div class="card"><div class="card-head"><div class="toolbar"><select class="select sm" id="reportFilter"><option value="all">全部结果</option><option value="pass">仅通过</option><option value="fail">仅失败</option></select></div><span class="badge gray">运行时自动记录</span></div>
+          <table class="table"><thead><tr><th>运行 ID</th><th>场景</th><th>结果</th><th>发送 / 接收</th><th>重复 / 丢失</th><th>耗时</th><th>时间</th><th style="width:110px">操作</th></tr></thead><tbody id="reportsBodyDetail"></tbody></table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer"><div class="drawer-head"><h3 id="drawerTitle">详情</h3><button class="close-x" id="drawerClose">×</button></div><div class="drawer-body" id="drawerBody"></div></aside>
+<div class="toast" id="toast"></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/connections.js"></script>
+<script src="js/subscriber.js"></script>
+<script src="js/trace.js"></script>
+<script src="js/publisher.js"></script>
+<script src="js/scenarios.js"></script>
+<script src="js/qos-lab.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/cluster.js"></script>
+<script src="js/app.js"></script>
+<script>Lab.app.init();</script>
+</body>
+</html>
