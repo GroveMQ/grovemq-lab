@@ -93,7 +93,28 @@ node tools/a2a-p0-smoke.mjs --broker=mqtt://127.0.0.1:1883 --admin=http://127.0.
 
 全部步骤通过时退出码为 0；脚本总会清掉自己创建的保留 Agent Card，因此可以反复运行。
 
-> **已知缺口**：Broker 转发 PUBLISH 时会丢掉 MQTT 5 的 Content Type 属性（内部 `session.Publish` 没有对应字段），所以第 5 步目前只报 warning。等 Broker 补上透传后可加 `--strict-content-type` 转为硬断言。
+### 真实集群专项套件
+
+`tools/a2a-suite.mjs` 专门覆盖「进程内测试测不出来、只有真实部署才会暴露」的问题——Hook 装配、身份绑定、注册限额、状态流转、网关错误面：
+
+```bash
+node tools/a2a-suite.mjs              # 全部用例
+node tools/a2a-suite.mjs --list       # 列出用例
+node tools/a2a-suite.mjs --case=workpool,identity
+```
+
+| 用例 | 验证内容 |
+| --- | --- |
+| `workpool` | `$share/{group}/.../requests` 工作池恰好一次分发 |
+| `identity` | 客户端只能注册自己地址的 Agent Card |
+| `oversize` | 超过 `max_card_size` 的卡片被拒 |
+| `validate` | strict 模式下 schema 非法的卡片被拒 |
+| `offline` | 干净断连后 registry 状态翻为 `offline` |
+| `gateway` | 非法地址 / 版本不支持 / 方法不存在 / 坏 JSON / 无响应者 |
+
+完整的五层测试方案、观测面（管理 API、Prometheus 指标、Dashboard）与已知缺口见 [A2A-TESTING.md](A2A-TESTING.md)。
+
+> **已知缺口**：Broker 转发 PUBLISH 时会丢掉 MQTT 5 的 Content Type 属性（内部 `session.Publish` 没有对应字段），所以第 6 步目前只报 warning。等 Broker 补上透传后可加 `--strict-content-type` 转为硬断言。
 
 ## QoS 测试语义
 
@@ -126,8 +147,11 @@ grovemq-lab/
 │   ├── cluster.js      # 跨节点路由测试
 │   └── app.js          # 导航与模块初始化
 ├── tools/
-│   └── a2a-p0-smoke.mjs # A2A over MQTT 链路的 Node 冒烟测试
-├── package.json        # 冒烟测试的开发依赖（mqtt）
+│   ├── a2a-lib.mjs      # A2A 测试公共库（配置、MQTT、载荷构造）
+│   ├── a2a-p0-smoke.mjs # P0 闭环：注册 → 发现 → 发任务 → 注销
+│   └── a2a-suite.mjs    # 真实集群专项（工作池、身份、限额、网关）
+├── A2A-TESTING.md      # 五层 A2A 测试方案与已知缺口
+├── package.json        # A2A 测试的开发依赖（mqtt）
 └── vendor/mqtt.min.js  # MQTT.js 浏览器版本（v5.10.4）
 ```
 

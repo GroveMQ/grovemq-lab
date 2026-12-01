@@ -93,7 +93,28 @@ node tools/a2a-p0-smoke.mjs --broker=mqtt://127.0.0.1:1883 --admin=http://127.0.
 
 The script exits with code 0 only when every step passes, and it always clears the retained Agent Card it created, so repeated runs are idempotent.
 
-> **Known gap**: the broker currently drops the MQTT 5 Content Type property when forwarding a PUBLISH (the internal `session.Publish` message has no field for it), so step 5 reports a warning instead of a pass. Use `--strict-content-type` once the broker forwards it.
+### Live-cluster suite
+
+`tools/a2a-suite.mjs` covers the behaviours that only appear against a real deployment — hook wiring, identity binding, registration limits, status transitions and the gateway error surface:
+
+```bash
+node tools/a2a-suite.mjs              # every case
+node tools/a2a-suite.mjs --list       # list cases
+node tools/a2a-suite.mjs --case=workpool,identity
+```
+
+| Case | Proves |
+| --- | --- |
+| `workpool` | `$share/{group}/.../requests` delivers every request to exactly one worker |
+| `identity` | a client may only register the Agent Card of its own address |
+| `oversize` | cards above `max_card_size` are rejected |
+| `validate` | schema-invalid cards are rejected under strict validation |
+| `offline` | a clean disconnect flips the registry status to `offline` |
+| `gateway` | invalid address / bad version / unknown method / malformed body / no responder |
+
+See [A2A-TESTING.md](A2A-TESTING.md) for the full five-layer test plan, the observability surface (admin API, Prometheus metrics, dashboard) and the list of known gaps.
+
+> **Known gap**: the broker currently drops the MQTT 5 Content Type property when forwarding a PUBLISH (the internal `session.Publish` message has no field for it), so step 6 reports a warning instead of a pass. Use `--strict-content-type` once the broker forwards it.
 
 ## QoS test semantics
 
@@ -126,8 +147,11 @@ grovemq-lab/
 │   ├── cluster.js      # cross-node routing test
 │   └── app.js          # navigation and module initialization
 ├── tools/
-│   └── a2a-p0-smoke.mjs # Node smoke test for the A2A over MQTT binding
-├── package.json        # dev dependency for the A2A smoke test (mqtt)
+│   ├── a2a-lib.mjs      # shared A2A test helpers (config, MQTT, payloads)
+│   ├── a2a-p0-smoke.mjs # P0 closed loop: register -> discover -> task -> unregister
+│   └── a2a-suite.mjs    # live-cluster cases (work pool, identity, limits, gateway)
+├── A2A-TESTING.md      # five-layer A2A test plan and known gaps
+├── package.json        # dev dependency for the A2A tests (mqtt)
 └── vendor/mqtt.min.js  # bundled MQTT.js browser build (v5.10.4)
 ```
 

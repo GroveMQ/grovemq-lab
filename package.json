@@ -5,7 +5,9 @@
   "description": "Browser-based test console for GroveMQ, plus Node smoke tests for the A2A over MQTT binding.",
   "type": "module",
   "scripts": {
-    "a2a:smoke": "node tools/a2a-p0-smoke.mjs"
+    "a2a:smoke": "node tools/a2a-p0-smoke.mjs",
+    "a2a:suite": "node tools/a2a-suite.mjs",
+    "a2a:list": "node tools/a2a-suite.mjs --list"
   },
   "devDependencies": {
     "mqtt": "^5.17.0"
