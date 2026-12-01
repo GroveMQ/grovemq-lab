@@ -4,7 +4,7 @@
   const KEY = 'connections';
 
   const DEFAULT_PROFILES = [
-    { id: 'local', name: '本地 Broker', env: 'local', url: 'ws://localhost:8083/mqtt', clientId: 'lab-console-01', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
+    { id: 'local', name: '本地 Broker', env: 'local', url: 'ws://localhost:8087/mqtt', clientId: 'lab-console-01', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
     { id: 'node2', name: '集群 Node-2', env: 'docker', url: 'ws://10.0.1.12:8083/mqtt', clientId: 'lab-console-02', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
     { id: 'staging', name: '预发布环境', env: 'k8s', url: 'wss://mqtt.example.com/mqtt', clientId: 'lab-console-stg', username: '', password: '', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false }
   ];
@@ -268,7 +268,7 @@
     populateSelects();
 
     const btnNew = u.$('#btnNewConn');
-    if (btnNew) btnNew.onclick = () => { editingId = '__new__'; fillForm({ name: '', url: 'ws://localhost:8083/mqtt', env: envFilter === 'all' ? 'local' : envFilter, clientId: u.uid('lab'), mqttVersion: 5, clean: true, keepalive: 60 }); u.toast('请填写新连接参数后保存'); };
+    if (btnNew) btnNew.onclick = () => { editingId = '__new__'; fillForm({ name: '', url: 'ws://localhost:8087/mqtt', env: envFilter === 'all' ? 'local' : envFilter, clientId: u.uid('lab'), mqttVersion: 5, clean: true, keepalive: 60 }); u.toast('请填写新连接参数后保存'); };
     const btnSave = u.$('#btnSaveConn');
     if (btnSave) btnSave.onclick = () => {
       const p = readForm();
