@@ -4,9 +4,9 @@
   const KEY = 'connections';
 
   const DEFAULT_PROFILES = [
-    { id: 'local', name: '本地 Broker', env: 'local', url: 'ws://localhost:8087/mqtt', clientId: 'lab-console-01', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
+    { id: 'local', name: '本地 Broker', env: 'local', url: 'ws://localhost:8083/mqtt', clientId: 'lab-console-01', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
     { id: 'node2', name: '集群 Node-2', env: 'docker', url: 'ws://10.0.1.12:8083/mqtt', clientId: 'lab-console-02', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
-    { id: 'staging', name: '预发布环境', env: 'k8s', url: 'wss://mqtt.example.com/mqtt', clientId: 'lab-console-stg', username: '', password: '', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false }
+    { id: 'staging', name: '预发布环境', env: 'k8s', url: 'wss://localhost:8084/mqtt', clientId: 'lab-console-stg', username: '', password: '', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false }
   ];
 
   let profiles = u.storage.get(KEY, null);
@@ -19,6 +19,15 @@
 
   function get(id) { return profiles.find((p) => p.id === id); }
   function record(id) { return records.get(id); }
+  function defaultUrl(env) { return env === 'k8s' ? 'wss://localhost:8084/mqtt' : 'ws://localhost:8083/mqtt'; }
+  function blankProfile() {
+    return {
+      name: '', env: envFilter === 'all' ? 'local' : envFilter, url: defaultUrl(envFilter),
+      clientId: u.uid('lab'), mqttVersion: 5, clean: true, keepalive: 60,
+      sessionExpiry: 0, receiveMaximum: 0,
+      willTopic: '', willPayload: '', willQos: 0, willRetain: false
+    };
+  }
   function visibleProfiles() { return envFilter === 'all' ? profiles : profiles.filter((p) => p.env === envFilter); }
 
   function buildOptions(profile, overrides) {
@@ -178,6 +187,22 @@
     renderList();
   }
 
+  function deleteProfile(id) {
+    const p = get(id);
+    if (!p) { u.toast('未找到连接配置', 'error'); return; }
+    if (!window.confirm('确定删除连接配置「' + p.name + '」吗？')) return;
+    disconnect(id);
+    profiles = profiles.filter((x) => x.id !== id);
+    u.storage.set(KEY, profiles);
+    if (activeId === id) activeId = profiles.length ? profiles[0].id : null;
+    if (editingId === id) editingId = activeId || '__new__';
+    const out = u.$('#connTestResult'); if (out) out.textContent = '尚未测试连接';
+    fillForm(activeId ? get(activeId) : blankProfile());
+    renderList();
+    populateSelects();
+    u.toast('连接配置已删除');
+  }
+
   function renderList() {
     const box = u.$('#connList');
     if (!box) return;
@@ -215,7 +240,7 @@
     const clean = u.$('#connClean'); if (clean) clean.checked = p.clean !== false;
     const wr = u.$('#connWillRetain'); if (wr) wr.checked = !!p.willRetain;
     const wq = u.$('#connWillQos'); if (wq) wq.value = String(p.willQos || 0);
-    const title = u.$('#connTitle'); if (title) title.textContent = p.name;
+    const title = u.$('#connTitle'); if (title) title.textContent = p.name || '连接配置';
   }
 
   function readForm() {
@@ -269,7 +294,7 @@
     populateSelects();
 
     const btnNew = u.$('#btnNewConn');
-    if (btnNew) btnNew.onclick = () => { editingId = '__new__'; fillForm({ name: '', url: 'ws://localhost:8087/mqtt', env: envFilter === 'all' ? 'local' : envFilter, clientId: u.uid('lab'), mqttVersion: 5, clean: true, keepalive: 60 }); u.toast('请填写新连接参数后保存'); };
+    if (btnNew) btnNew.onclick = () => { editingId = '__new__'; fillForm(blankProfile()); u.toast('请填写新连接参数后保存'); };
     const btnSave = u.$('#btnSaveConn');
     if (btnSave) btnSave.onclick = () => {
       const p = readForm();
@@ -280,6 +305,11 @@
       editingId = p.id; activeId = p.id;
       renderList(); populateSelects(); fillForm(p);
       u.toast('连接配置已保存到本地');
+    };
+    const btnDelete = u.$('#btnDeleteConn');
+    if (btnDelete) btnDelete.onclick = () => {
+      if (!editingId || editingId === '__new__') { u.toast('请先保存新建的连接再删除', 'error'); return; }
+      deleteProfile(editingId);
     };
     const btnTest = u.$('#btnTestConn');
     if (btnTest) btnTest.onclick = async () => {
@@ -309,7 +339,7 @@
   }
 
   L.connections = {
-    init, list: () => profiles.slice(), get, ensureConnected, createEphemeral, disconnect,
+    init, list: () => profiles.slice(), get, ensureConnected, createEphemeral, disconnect, deleteProfile,
     selectProfile, setEnv, populateSelects, renderList, activeId: () => activeId,
     getClient: (id) => records.get(id) && records.get(id).client,
     isOnline: (id) => !!(records.get(id) && records.get(id).connected),

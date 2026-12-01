@@ -41,7 +41,7 @@
       <!-- 概览 -->
       <section class="view active" id="view-overview">
         <div class="page-head"><div><h1>测试工作台</h1><p>连接 Broker、验证发布订阅与 QoS 语义，查看测试证据</p></div><button class="btn primary" data-go="qos">开始 QoS 测试</button></div>
-        <div class="notice info"><b>使用前：</b><span>在 Broker 的 config.yaml 中启用 <span class="code-inline">websocket_port</span>（例如 8083），本工具通过 MQTT over WebSocket 连接。连接参数在「连接管理」中配置并保存在浏览器本地。</span></div>
+        <div class="notice info"><b>使用前：</b><span>在 Broker 的 config.yaml 中启用 <span class="code-inline">websocket_port</span>（ws 默认 8083，wss 默认 8084），本工具通过 MQTT over WebSocket 连接。连接参数在「连接管理」中配置并保存在浏览器本地。</span></div>
         <div class="grid g4" style="margin-bottom:16px">
           <div class="card kpi"><div class="k-label">已保存连接</div><div class="k-val" id="overviewConnections">3</div><div class="k-foot">支持发布端 / 订阅端不同节点</div></div>
           <div class="card kpi"><div class="k-label">测试运行</div><div class="k-val" id="reportTotal">0</div><div class="k-foot">保存在浏览器本地</div></div>
@@ -69,13 +69,13 @@
           <div class="card"><div class="card-head"><h2>已保存连接</h2><span class="badge gray">本地存储</span></div><div class="card-body"><div id="connList"></div><div class="form-note">拓扑提示：测试跨节点路由时，发布端与订阅端选择不同连接即可。连接配置不会上传到任何服务器。</div></div></div>
           <div class="card"><div class="card-head"><div><h2 id="connTitle">连接配置</h2><div class="sub">修改后点击「测试连接」验证</div></div><span class="badge blue">MQTT 5.0</span></div><div class="card-body">
             <div class="field-row"><div class="field"><label>连接名称</label><input class="input" id="connName"></div><div class="field"><label>环境</label><select class="select input" id="connEnv"><option value="local">本地单节点</option><option value="docker">Docker 集群</option><option value="k8s">K8s 测试集群</option></select></div></div>
-            <div class="field"><label>WebSocket 地址</label><input class="input" id="connUrl" placeholder="ws://localhost:8083/mqtt"><div class="hint">GroveMQ 需在 config.yaml 设置 broker.websocket_port，例如 :8083；客户端路径为 /mqtt</div></div>
+            <div class="field"><label>WebSocket 地址</label><input class="input" id="connUrl" placeholder="ws://localhost:8083/mqtt"><div class="hint">GroveMQ 需在 config.yaml 设置 broker.websocket_port；ws 默认端口 8083，wss 默认端口 8084，客户端路径为 /mqtt</div></div>
             <div class="field-row"><div class="field"><label>Client ID</label><input class="input" id="connClientId"></div><div class="field"><label>MQTT 版本</label><select class="select input" id="connVersion"><option value="5">5.0</option><option value="4">3.1.1</option></select></div></div>
             <div class="field-row"><div class="field"><label>用户名</label><input class="input" id="connUsername" autocomplete="off"></div><div class="field"><label>密码</label><input class="input" id="connPassword" type="password" autocomplete="new-password"></div></div>
             <div class="field-row"><div class="field"><label>Keep Alive (s)</label><input class="input" id="connKeepalive" value="60"></div><div class="field"><label>Session Expiry (s)</label><input class="input" id="connSessionExpiry" value="0"></div></div>
             <div class="row wrap" style="gap:22px;margin-bottom:16px"><label class="switch"><input type="checkbox" id="connClean" checked>Clean Session</label></div>
             <details><summary>遗嘱消息 (Last Will)</summary><div class="detail-body"><div class="field"><label>Will Topic</label><input class="input" id="connWillTopic" placeholder="devices/status"></div><div class="field-row"><div class="field"><label>Will Payload</label><input class="input" id="connWillPayload" value="offline"></div><div class="field"><label>Will QoS</label><select class="select input" id="connWillQos"><option>0</option><option>1</option><option>2</option></select></div></div><label class="switch"><input type="checkbox" id="connWillRetain">Retain</label></div></details>
-            <div class="conn-actions"><button class="btn primary" id="btnTestConn">测试连接</button><button class="btn" id="btnSaveConn">保存配置</button><button class="btn" id="btnToggleConn">连接 / 断开</button></div>
+            <div class="conn-actions"><button class="btn primary" id="btnTestConn">测试连接</button><button class="btn" id="btnSaveConn">保存配置</button><button class="btn" id="btnToggleConn">连接 / 断开</button><button class="btn danger" id="btnDeleteConn">删除配置</button></div>
             <div id="connTestResult" class="small faint" style="margin-top:12px">尚未测试连接</div>
           </div></div>
         </div>
