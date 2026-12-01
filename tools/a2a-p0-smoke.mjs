@@ -26,7 +26,6 @@
  *   --pass=public                     GROVEMQ_ADMIN_PASS
  *   --agent=acme/weather/agent-1      GROVEMQ_A2A_AGENT
  *   --skip-gateway                    GROVEMQ_A2A_SKIP_GATEWAY=1
- *   --strict-content-type             GROVEMQ_A2A_STRICT_CONTENT_TYPE=1
  *   --timeout=5000                    GROVEMQ_A2A_TIMEOUT_MS
  *
  * Exit code is 0 only when every step passes.
@@ -163,19 +162,11 @@ async function main() {
   assertEqual(rpc.result?.artifacts?.[0]?.parts?.[0]?.text, 'Shanghai: 24C, clear skies', 'artifact text');
 
   const note = `correlated reply, state=${rpc.result.status.state}, artifact="${rpc.result.artifacts[0].parts[0].text}"`;
-  // MQTT 5 Content Type is part of the A2A over MQTT response contract, but the
-  // broker's internal session.Publish message does not carry it yet, so it is
-  // reported as a known gap instead of a hard failure. Pass --strict-content-type
-  // to make it fatal once the broker forwards it.
+  // MQTT 5 Content Type is part of the A2A over MQTT response contract. The
+  // broker now forwards it through session.Publish, so this is a hard assertion.
   const replyContentType = inboundReply.packet.properties?.contentType;
-  if (replyContentType === CONTENT_TYPE) {
-    reporter.pass(note);
-  } else if (CFG.strictContentType) {
-    throw new Error(`response Content Type: expected ${CONTENT_TYPE}, got ${JSON.stringify(replyContentType)}`);
-  } else {
-    reporter.warn(note);
-    console.log(color.dim('         known gap: broker drops MQTT 5 Content Type on forward (session.Publish has no ContentType field)'));
-  }
+  assertEqual(replyContentType, CONTENT_TYPE, 'response Content Type');
+  reporter.pass(note);
 
   /* --- 7. same task through the HTTP JSON-RPC gateway --------------------- */
   reporter.begin(7, 'HTTP gateway');

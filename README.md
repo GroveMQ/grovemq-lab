@@ -104,7 +104,6 @@ node tools/a2a-p0-smoke.mjs --broker=mqtt://127.0.0.1:1883 --admin=http://127.0.
 | `--user` / `--pass` | `GROVEMQ_ADMIN_USER` / `GROVEMQ_ADMIN_PASS` | `admin` / `public` | Dashboard basic-auth credentials |
 | `--agent` | `GROVEMQ_A2A_AGENT` | `acme/weather/agent-1` | Three-part agent address used by the test |
 | `--skip-gateway` | `GROVEMQ_A2A_SKIP_GATEWAY` | off | Skip step 6 |
-| `--strict-content-type` | `GROVEMQ_A2A_STRICT_CONTENT_TYPE` | off | Treat a missing `application/a2a+json` Content Type as a failure |
 | `--timeout` | `GROVEMQ_A2A_TIMEOUT_MS` | `5000` | Per-step wait budget in milliseconds |
 
 The script exits with code 0 only when every step passes, and it always clears the retained Agent Card it created, so repeated runs are idempotent.
@@ -130,7 +129,7 @@ node tools/a2a-suite.mjs --case=workpool,identity
 
 See [A2A-TESTING.md](A2A-TESTING.md) for the full five-layer test plan, the observability surface (admin API, Prometheus metrics, dashboard) and the list of known gaps.
 
-> **Known gap**: the broker currently drops the MQTT 5 Content Type property when forwarding a PUBLISH (the internal `session.Publish` message has no field for it), so step 6 reports a warning instead of a pass. Use `--strict-content-type` once the broker forwards it.
+> Content Type is a hard assertion: the reply must carry `application/a2a+json`. The broker forwards the MQTT 5 Content Type property end to end.
 
 ## QoS test semantics
 

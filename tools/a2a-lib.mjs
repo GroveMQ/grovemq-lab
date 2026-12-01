@@ -79,7 +79,6 @@ export function resolveConfig(argv = process.argv) {
     adminPass: args.pass || process.env.GROVEMQ_ADMIN_PASS || 'public',
     agent: args.agent || process.env.GROVEMQ_A2A_AGENT || 'acme/weather/agent-1',
     timeout: num(args.timeout || process.env.GROVEMQ_A2A_TIMEOUT_MS, 5000),
-    strictContentType: Boolean(args['strict-content-type']) || process.env.GROVEMQ_A2A_STRICT_CONTENT_TYPE === '1',
   };
 }
 

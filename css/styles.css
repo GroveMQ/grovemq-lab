@@ -72,6 +72,8 @@ a{color:var(--primary);text-decoration:none}
 .split-rev{display:grid;grid-template-columns:minmax(290px,.8fr) minmax(0,1.6fr);gap:18px;align-items:start}
 .stack{display:flex;flex-direction:column;gap:18px}
 .row{display:flex;align-items:center;gap:12px}
+.row.align-controls{align-items:flex-end}
+.row.align-controls .btn{height:40px}
 .wrap{flex-wrap:wrap}
 .spacer{flex:1}
 .muted{color:var(--muted)}

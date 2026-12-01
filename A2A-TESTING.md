@@ -75,7 +75,7 @@ Agent 模拟器有四种应答模式，分别对应四类验证：
 | `FAILED` | 回 FAILED + `status.message` | 失败语义 |
 | `不自动应答` | 丢弃请求 | 调用端超时与错误处理 |
 
-每次调用会自动跑六项断言：JSON-RPC 2.0、ID 回显、Correlation 匹配、Content Type、终态、Artifact（FAILED 时改为校验 `status.message`）。其中 Content Type 因 Broker 会丢属性，目前是**告警**而非失败。
+每次调用会自动跑六项断言：JSON-RPC 2.0、ID 回显、Correlation 匹配、Content Type、终态、Artifact（FAILED 时改为校验 `status.message`）。六项全部为硬断言，任何一项不满足都会判失败。
 
 页面不调用 Dashboard 的管理 API，全部走 MQTT，所以**不需要 CORS**，也不必对外暴露 18083。
 
@@ -250,9 +250,9 @@ await (await fetch('http://localhost:18083/a2a/v1/acme/weather/agent-1', {
 
 | 缺口 | 现象 | 影响 | 状态 |
 | --- | --- | --- | --- |
-| MQTT 5 Content Type 转发丢失 | agent 回复带 `application/a2a+json`，订阅端收到的 `properties.contentType` 是 `undefined` | 依赖 Content Type 分发的 A2A SDK 会判不出载荷类型 | 未修；`session.Publish` 结构缺字段，需改 7 处构造点 + 离线存储 + 跨节点转发 |
+| ~~MQTT 5 Content Type 转发丢失~~ | agent 回复带 `application/a2a+json`，订阅端收到的 `properties.contentType` 是 `undefined` | 依赖 Content Type 分发的 A2A SDK 会判不出载荷类型 | **已修**：`session.Publish` 增加 `ContentType` 字段，入站提取、路由、出站编码（0x03）全链路透传；单元测试 + 真实集群 smoke 验证 |
 | 拒绝原因码过于笼统 | 卡片超限、schema 非法都返回 `0x87 Not authorized` | 客户端无法区分「无权限」和「卡片不合格」 | 未修；应为 `0x95 Packet too large` / `0x97 Quota exceeded` |
 | 网关超时错误泄漏内部细节 | 无响应者时返回 `-32101`，message 里带 `read tcp 127.0.0.1:xxxx->127.0.0.1:1883: i/o timeout` | 暴露内网拓扑，且不是标准 A2A 错误名 | 未修；应映射为 `AgentNotAvailable` |
 | 注册限流按分钟窗口 | 同一 agent 一分钟内多次注册/注销会命中 `rate_limited` | 高频重启的 agent 会注册失败 | 设计如此，测试时给每个用例用不同地址 |
 
-`tools/a2a-p0-smoke.mjs` 的第 6 步对 Content Type 只报 WARN；等 broker 补上透传后，加 `--strict-content-type` 即可转为硬断言。
+`tools/a2a-p0-smoke.mjs` 的第 6 步现在把 Content Type 作为硬断言，不再需要 `--strict-content-type`（该选项已移除）。

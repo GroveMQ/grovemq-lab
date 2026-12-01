@@ -104,7 +104,6 @@ node tools/a2a-p0-smoke.mjs --broker=mqtt://127.0.0.1:1883 --admin=http://127.0.
 | `--user` / `--pass` | `GROVEMQ_ADMIN_USER` / `GROVEMQ_ADMIN_PASS` | `admin` / `public` | Dashboard Basic Auth 凭据 |
 | `--agent` | `GROVEMQ_A2A_AGENT` | `acme/weather/agent-1` | 测试使用的三段式 Agent 地址 |
 | `--skip-gateway` | `GROVEMQ_A2A_SKIP_GATEWAY` | 关 | 跳过第 6 步 |
-| `--strict-content-type` | `GROVEMQ_A2A_STRICT_CONTENT_TYPE` | 关 | 把缺失 `application/a2a+json` Content Type 视为失败 |
 | `--timeout` | `GROVEMQ_A2A_TIMEOUT_MS` | `5000` | 单步等待上限（毫秒） |
 
 全部步骤通过时退出码为 0；脚本总会清掉自己创建的保留 Agent Card，因此可以反复运行。
@@ -130,7 +129,7 @@ node tools/a2a-suite.mjs --case=workpool,identity
 
 完整的五层测试方案、观测面（管理 API、Prometheus 指标、Dashboard）与已知缺口见 [A2A-TESTING.md](A2A-TESTING.md)。
 
-> **已知缺口**：Broker 转发 PUBLISH 时会丢掉 MQTT 5 的 Content Type 属性（内部 `session.Publish` 没有对应字段），所以第 6 步目前只报 warning。等 Broker 补上透传后可加 `--strict-content-type` 转为硬断言。
+> Content Type 是硬断言：回复必须带 `application/a2a+json`。Broker 已全链路透传 MQTT 5 Content Type 属性。
 
 ## QoS 测试语义
 

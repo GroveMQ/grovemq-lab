@@ -569,8 +569,7 @@
     checks.push({
       name: 'Content Type = application/a2a+json',
       ok: props.contentType === CONTENT_TYPE,
-      warn: props.contentType === undefined,
-      detail: props.contentType === undefined ? 'Broker 转发时丢失该属性（已知缺口）' : String(props.contentType)
+      detail: props.contentType === undefined ? '缺失' : String(props.contentType)
     });
     if (rpc.error) {
       checks.push({ name: '返回语义化错误', ok: true, detail: 'code ' + rpc.error.code + '：' + (rpc.error.message || '') });
