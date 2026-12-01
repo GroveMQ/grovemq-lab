@@ -146,6 +146,7 @@
     const promise = connectProfile(profile, null, 'console').then((rec) => {
       records.set(id, rec);
       rec.connecting = null;
+      renderList();
       return rec;
     }).catch((err) => {
       existing && records.delete(id);
