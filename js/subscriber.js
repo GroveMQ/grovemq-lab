@@ -1,9 +1,12 @@
 (function () {
   const L = (window.Lab = window.Lab || {});
   const u = L.utils;
-  let subscriptions = [];
+  const SUBS_KEY = 'subscriptions';
+  let subscriptions = u.storage.get(SUBS_KEY, []);
+  if (!Array.isArray(subscriptions)) subscriptions = [];
   let messages = [];
   let paused = false;
+  let restoring = false;
 
   function addLocal(entry) {
     messages.unshift(Object.assign({
@@ -27,6 +30,25 @@
     u.$$('[data-unsub]', box).forEach((b) => b.onclick = () => removeSubscription(Number(b.dataset.unsub)));
   }
 
+  function persistSubs() {
+    u.storage.set(SUBS_KEY, subscriptions.map((s) => ({
+      topic: s.topic, qos: s.qos, group: s.group || '', connId: s.connId,
+      nl: !!s.nl, rap: !!s.rap, rh: Number(s.rh) || 0
+    })));
+  }
+
+  function doSubscribe(client, sub, done) {
+    const opts = { qos: Number(sub.qos) || 0 };
+    if (client.options && client.options.protocolVersion === 5) {
+      opts.nl = !!sub.nl; opts.rap = !!sub.rap; opts.rh = Number(sub.rh) || 0;
+    }
+    client.subscribe(sub.topic, opts, (err, granted) => {
+      if (err) { done && done(err); return; }
+      const grantedQos = granted && granted[0] ? granted[0].qos : opts.qos;
+      done && done(null, grantedQos);
+    });
+  }
+
   async function addSubscription() {
     const sel = u.$('#subConnSelect') || u.$('[data-conn-select]');
     const connId = sel ? sel.value : L.connections.activeId();
@@ -45,7 +67,8 @@
     rec.client.subscribe(topic, opts, (err, granted) => {
       if (err) { u.toast('订阅失败：' + err.message, 'error'); return; }
       const grantedQos = granted && granted[0] ? granted[0].qos : qos;
-      subscriptions.push({ topic, qos: grantedQos, group, connId, options: 'NL=' + (nl ? 1 : 0) + ' RAP=' + (rap ? 1 : 0) + ' RH=' + rh });
+      subscriptions.push({ topic, qos: grantedQos, group, connId, nl, rap, rh, options: 'NL=' + (nl ? 1 : 0) + ' RAP=' + (rap ? 1 : 0) + ' RH=' + rh });
+      persistSubs();
       renderSubs();
       u.toast('订阅成功：' + topic + ' · 有效 QoS ' + grantedQos);
     });
@@ -59,8 +82,65 @@
       if (client) client.unsubscribe(sub.topic);
     }
     subscriptions.splice(index, 1);
+    persistSubs();
     renderSubs();
     u.toast('已取消订阅：' + sub.topic);
+  }
+
+  function removeByConn(connId) {
+    const before = subscriptions.length;
+    subscriptions = subscriptions.filter((s) => s.connId !== connId);
+    if (subscriptions.length !== before) { persistSubs(); renderSubs(); }
+  }
+
+  function restoreFor(connId) {
+    const client = L.connections.getClient(connId);
+    const subs = subscriptions.filter((s) => s.connId === connId);
+    if (!client || !subs.length) return Promise.resolve({ restored: 0, failed: 0 });
+    let restored = 0;
+    let failed = 0;
+    return Promise.all(subs.map((s) => new Promise((resolve) => {
+      doSubscribe(client, s, (err, grantedQos) => {
+        if (err) {
+          failed += 1;
+        } else {
+          s.qos = grantedQos;
+          s.options = 'NL=' + (s.nl ? 1 : 0) + ' RAP=' + (s.rap ? 1 : 0) + ' RH=' + (Number(s.rh) || 0);
+          restored += 1;
+        }
+        resolve();
+      });
+    }))).then(() => {
+      if (restored) { persistSubs(); renderSubs(); }
+      return { restored, failed };
+    });
+  }
+
+  async function restore() {
+    // Drop subscriptions whose connection profile was deleted.
+    const before = subscriptions.length;
+    subscriptions = subscriptions.filter((s) => s && s.topic && L.connections.get(s.connId));
+    if (subscriptions.length !== before) persistSubs();
+    renderSubs();
+
+    const storedLive = u.storage.get('liveConnections', []);
+    const live = (Array.isArray(storedLive) ? storedLive : []).filter((id) => L.connections.get(id));
+    if (!live.length) return;
+
+    restoring = true;
+    let restored = 0;
+    let failed = 0;
+    try {
+      for (const connId of live) {
+        try { await L.connections.ensureConnected(connId); } catch (e) { continue; }
+        const r = await restoreFor(connId);
+        restored += r.restored;
+        failed += r.failed;
+      }
+    } finally {
+      restoring = false;
+    }
+    if (restored) u.toast('已自动重连并恢复 ' + restored + ' 个订阅' + (failed ? '（' + failed + ' 个失败）' : ''));
   }
 
   function renderStream() {
@@ -125,12 +205,14 @@
       if (messages.length > 300) messages.pop();
       renderStream();
     });
+    u.bus.on('conn:ready', ({ id }) => { if (!restoring) restoreFor(id); });
     const btn = u.$('#btnAddSub'); if (btn) btn.onclick = addSubscription;
     const search = u.$('#streamSearch'); if (search) search.oninput = renderStream;
     const qosSel = u.$('#streamQos'); if (qosSel) qosSel.onchange = renderStream;
     const pause = u.$('#btnPauseStream'); if (pause) pause.onclick = () => { paused = !paused; pause.textContent = paused ? '继续' : '暂停'; u.toast(paused ? '消息流已暂停' : '消息流已恢复'); };
     const clear = u.$('#btnClearStream'); if (clear) clear.onclick = () => { messages = []; renderStream(); };
     const exp = u.$('#btnExportStream'); if (exp) exp.onclick = () => download('messages.json', messages.map((m) => ({ time: m.time, topic: m.topic, qos: m.qos, retain: m.retain, payload: m.text })));
+    restore();
   }
 
   function download(name, data) {
@@ -141,5 +223,5 @@
     u.toast('已导出 ' + name);
   }
 
-  L.subscriber = { init, addLocal, renderStream, download };
+  L.subscriber = { init, addLocal, renderStream, download, removeByConn };
 })();

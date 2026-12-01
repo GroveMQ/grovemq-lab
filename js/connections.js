@@ -2,6 +2,8 @@
   const L = (window.Lab = window.Lab || {});
   const u = L.utils;
   const KEY = 'connections';
+  const ACTIVE_KEY = 'activeConn';
+  const LIVE_KEY = 'liveConnections';
 
   const DEFAULT_PROFILES = [
     { id: 'local', name: '本地 Broker', env: 'local', url: 'ws://localhost:8087/mqtt', clientId: 'lab-console-01', username: 'test', password: 'test', mqttVersion: 5, clean: true, keepalive: 60, sessionExpiry: 0, receiveMaximum: 0, willTopic: '', willPayload: '', willQos: 0, willRetain: false },
@@ -13,13 +15,21 @@
   if (!Array.isArray(profiles) || !profiles.length) profiles = DEFAULT_PROFILES.slice();
   const records = new Map();
   const ephemerals = [];
-  let activeId = profiles[0].id;
+  let activeId = u.storage.get(ACTIVE_KEY, null);
+  if (!get(activeId)) activeId = profiles[0].id;
   let editingId = activeId;
   let envFilter = 'all';
 
   function get(id) { return profiles.find((p) => p.id === id); }
   function record(id) { return records.get(id); }
   function defaultUrl(env) { return env === 'k8s' ? 'wss://localhost:8084/mqtt' : 'ws://localhost:8087/mqtt'; }
+  function markLive(id, online) {
+    let list = u.storage.get(LIVE_KEY, []);
+    if (!Array.isArray(list)) list = [];
+    if (online) { if (list.indexOf(id) === -1) list.push(id); }
+    else list = list.filter((x) => x !== id);
+    u.storage.set(LIVE_KEY, list);
+  }
   function blankProfile() {
     return {
       name: '', env: envFilter === 'all' ? 'local' : envFilter, url: defaultUrl(envFilter),
@@ -155,10 +165,13 @@
     const promise = connectProfile(profile, null, 'console').then((rec) => {
       records.set(id, rec);
       rec.connecting = null;
+      markLive(id, true);
       renderList();
+      u.bus.emit('conn:ready', { id });
       return rec;
     }).catch((err) => {
       existing && records.delete(id);
+      markLive(id, false);
       u.toast('连接失败：' + err.message, 'error');
       throw err;
     });
@@ -183,6 +196,7 @@
     if (!rec || !rec.client) return;
     try { rec.client.end(true); } catch (e) {}
     records.delete(id);
+    markLive(id, false);
     u.bus.emit('conn:status', { id, status: 'offline', name: rec.profile.name });
     renderList();
   }
@@ -196,6 +210,9 @@
     u.storage.set(KEY, profiles);
     if (activeId === id) activeId = profiles.length ? profiles[0].id : null;
     if (editingId === id) editingId = activeId || '__new__';
+    u.storage.set(ACTIVE_KEY, activeId);
+    markLive(id, false);
+    if (L.subscriber && L.subscriber.removeByConn) L.subscriber.removeByConn(id);
     const out = u.$('#connTestResult'); if (out) out.textContent = '尚未测试连接';
     fillForm(activeId ? get(activeId) : blankProfile());
     renderList();
@@ -222,6 +239,7 @@
   function selectProfile(id) {
     editingId = id;
     activeId = id;
+    u.storage.set(ACTIVE_KEY, id);
     fillForm(get(id));
     renderList();
     u.bus.emit('conn:active', { id, profile: get(id) });
@@ -303,6 +321,7 @@
       if (idx >= 0) profiles[idx] = p; else profiles.push(p);
       u.storage.set(KEY, profiles);
       editingId = p.id; activeId = p.id;
+      u.storage.set(ACTIVE_KEY, p.id);
       renderList(); populateSelects(); fillForm(p);
       u.toast('连接配置已保存到本地');
     };
